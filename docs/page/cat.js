@@ -898,27 +898,33 @@ export class Cat {
 
 /** Recognizes the pointer being shaken from side to side. */
 export class ShakeDetector {
-  track = []; quietUntil = -Infinity;
+  corners = []; far = null; last = null; quietUntil = -Infinity; purredUntil = -Infinity;
   moved([x, y], time) {
-    this.track.push({ time, x, y });
-    this.track = this.track.filter(p => time - p.time <= 0.8);
-    const { track } = this;
-    if (!(time > this.quietUntil && track.length >= 8)) return null;
-    let turns = 0, direction = 0, extreme = track[0].x, across = 0, along = 0, since = track[0].time;
-    for (let i = 1; i < track.length; i++) {
-      const a = track[i - 1], b = track[i], dx = b.x - a.x;
-      if (dx) {
-        const s = Math.sign(dx);
-        if (s !== direction) {
-          if (Math.abs(a.x - extreme) > 14 && ++turns === 1) { across = along = 0; since = a.time; }
-          extreme = a.x; direction = s;
-        }
-      }
-      across += Math.abs(dx); along += Math.abs(b.y - a.y);
+    const { last } = this, here = this.last = { time, x, climbed: 0, y };
+    if (!last || time - last.time >= 0.12) {
+      this.corners = [this.far = { time, x: last?.x ?? x, climbed: 0 }];
+      return null;
     }
-    if (!(turns >= 4 && across > along * 1.5)) return null;
-    this.track = []; this.quietUntil = time + 0.7;
-    return across / Math.max(0.12, time - since) > 1750 ? 'hard' : 'gentle';
+    here.climbed = last.climbed + Math.abs(y - last.y);
+    const from = this.corners.at(-1), { far } = this;
+    let hasTurned = false;
+    if ((x - far.x) * (far.x - from.x) >= 0) this.far = here;
+    else if (Math.abs(x - far.x) >= 40) {
+      if (Math.abs(far.x - from.x) >= 40) { this.corners.push(far); hasTurned = true; } else this.corners = [far];
+      this.far = here;
+      if (this.corners.length > 7) this.corners.shift();
+    }
+    if (time - this.corners.at(-1).time > 0.45) this.corners = [this.far];
+    const c = this.corners, n = c.length - 1;
+    if (!(hasTurned && n >= 4 && time > this.quietUntil)) return null;
+    let across = 0;
+    for (let i = 1; i <= n; i++) across += Math.abs(c[i].x - c[i - 1].x);
+    if (!(across > (c[n].climbed - c[0].climbed) * 1.5)) return null;
+    const pace = (Math.abs(c[n - 1].x - c[n - 2].x) + Math.abs(c[n].x - c[n - 1].x)) / Math.max(0.02, c[n].time - c[n - 2].time);
+    if (pace > 1150) { this.corners = [this.far]; this.quietUntil = time + 0.7; return 'hard'; }
+    if (n < 5 || time <= this.purredUntil) return null;
+    this.purredUntil = time + 0.7;
+    return 'gentle';
   }
 }
 

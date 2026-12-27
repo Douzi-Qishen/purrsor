@@ -51,6 +51,30 @@ import Testing
         #expect(shader.contains("void main()"))
     }
 
+    @Test func feelsTheSameShakes() throws {
+        let page = try Self.browser("""
+        const shakes = (width, rate) => {
+          const d = new ShakeDetector(), found = [];
+          for (let i = 0; i < 240; i++) {
+            const s = d.moved([Math.round(500 + width / 2 * Math.sin(2 * Math.PI * rate * i / 120)), 500], i / 120);
+            if (s) found.push(s === 'hard' ? i : -i);
+          }
+          return found;
+        };
+        """)
+        for width in [20.0, 60, 110, 170, 330] {
+            for rate in [1.6, 2.7, 4.1, 5.3] {
+                var d = ShakeDetector(), mine: [Double] = []
+                for i in 0..<240 {
+                    let x = (500 + width / 2 * sin(2 * .pi * rate * Double(i) / 120)).rounded()
+                    if let s = d.moved(to: Vec2(Float(x), 500), at: Double(i) / 120) { mine.append(Double(s == .hard ? i : -i)) }
+                }
+                let theirs = try Self.numbers(page, "shakes(\(width), \(rate))")
+                #expect(mine == theirs, "\(width) points, \(rate) times a second")
+            }
+        }
+    }
+
     @Test func drawsTheSameCat() throws {
         let page = try Self.browser("""
         const taste = { fur: [0.5, 0.52, 0.55], pattern: 'socks', eyes: [0.3, 0.7, 0.4], ears: 1.3, tail: 0.7, body: 1.1, eyeSize: 1.2, outline: 1.6 };

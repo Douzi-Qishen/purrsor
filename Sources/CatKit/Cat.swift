@@ -541,39 +541,63 @@ public struct Cat {
 public struct ShakeDetector {
     public enum Shake { case gentle, hard }
 
-    private var track: [(time: Double, at: Vec2)] = []
-    private var quietUntil = -Double.infinity
+    /// A swing goes at least this far, in points. Fidgeting doesn't.
+    private static let reach: Float = 40
+    /// A swing takes no longer than this, in seconds. Going back and forth between two places does.
+    private static let patience = 0.45
+    /// The last two swings of a hard shake are faster than this, in points per second.
+    private static let hardPace = 1150.0
+
+    private struct Point { var time: Double, at: Vec2, climbed: Float }
+    /// Where the shake began and where it has turned around since.
+    private var corners: [Point] = []
+    /// The farthest point of the swing it is in.
+    private var far = Point(time: 0, at: .zero, climbed: 0)
+    private var last: Point?
+    private var quietUntil = -Double.infinity, purredUntil = -Double.infinity
 
     public init() {}
 
-    public mutating func reset() { track.removeAll(keepingCapacity: true) }
+    public mutating func reset() { corners.removeAll(keepingCapacity: true); last = nil }
 
     /// Call whenever the pointer has moved.
     public mutating func moved(to p: Vec2, at time: Double) -> Shake? {
-        track.append((time, p))
-        track.removeAll { time - $0.time > 0.8 }
-        guard time > quietUntil, track.count >= 8 else { return nil }
-        // Count the places where it turned around after a real swing. Distance and time count from the first of them, so that whatever came before the shake makes no difference.
-        var turns = 0, direction: Float = 0, extreme = track[0].at.x, path = Vec2.zero, since = track[0].time
-        for (a, b) in zip(track, track.dropFirst()) {
-            let d = b.at - a.at
-            if d.x != 0 {
-                let s: Float = d.x > 0 ? 1 : -1
-                if s != direction {
-                    if abs(a.at.x - extreme) > 14 {
-                        turns += 1
-                        if turns == 1 { path = .zero; since = a.time }
-                    }
-                    extreme = a.at.x
-                    direction = s
-                }
-            }
-            path += Vec2(abs(d.x), abs(d.y))
+        var here = Point(time: time, at: p, climbed: 0)
+        defer { last = here }
+        guard let last, time - last.time < 0.12 else {  // a hand that pauses isn't shaking
+            far = Point(time: time, at: last?.at ?? p, climbed: 0)
+            corners = [far]
+            return nil
         }
-        guard turns >= 4, path.x > path.y * 1.5 else { return nil }
-        let speed = Double(path.x) / max(0.12, time - since)
-        reset()
-        quietUntil = time + 0.7
-        return speed > 1750 ? .hard : .gentle
+        here.climbed = last.climbed + abs(p.y - last.at.y)
+
+        let from = corners[corners.count - 1]
+        var hasTurned = false
+        if (p.x - far.at.x) * (far.at.x - from.at.x) >= 0 {
+            far = here
+        } else if abs(p.x - far.at.x) >= Self.reach {
+            if abs(far.at.x - from.at.x) >= Self.reach { corners.append(far); hasTurned = true } else { corners = [far] }
+            far = here
+            if corners.count > 7 { corners.removeFirst() }
+        }
+        if time - corners[corners.count - 1].time > Self.patience { corners = [far] }
+
+        let swings = corners.count - 1
+        guard hasTurned, swings >= 4, time > quietUntil else { return nil }
+        var across: Float = 0
+        for (a, b) in zip(corners, corners.dropFirst()) { across += abs(b.at.x - a.at.x) }
+        guard across > (corners[swings].climbed - corners[0].climbed) * 1.5 else { return nil }
+
+        // Only the latest swings decide how hard it is, because a hand needs a moment to get going. A gentle shake that grows becomes a hard one.
+        let a = corners[swings - 2], b = corners[swings - 1], c = corners[swings]
+        let pace = Double(abs(b.at.x - a.at.x) + abs(c.at.x - b.at.x)) / max(0.02, c.time - a.time)
+        if pace > Self.hardPace {
+            corners = [far]
+            quietUntil = time + 0.7
+            return .hard
+        }
+        guard swings >= 5, time > purredUntil else { return nil }
+        purredUntil = time + 0.7
+        return .gentle
     }
 }

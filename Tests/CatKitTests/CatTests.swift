@@ -659,20 +659,46 @@ extension Cat {
 }
 
 @Suite struct Shaking {
-    /// Swings from side to side and reports what was recognized.
-    func shake(width: Float, perSecond: Float, slope: Float = 0, seconds: Double = 1) -> ShakeDetector.Shake? {
-        var d = ShakeDetector(), found: ShakeDetector.Shake?
+    /// Swings from side to side and reports what was recognized. The hand may need some seconds to reach the full width.
+    func shake(width: Float, perSecond: Float, slope: Float = 0, seconds: Double = 1, building: Float = 0) -> [ShakeDetector.Shake] {
+        var d = ShakeDetector(), found: [ShakeDetector.Shake] = []
         for i in 0..<Int(seconds * 120) {
-            let t = Float(i) / 120, x = width / 2 * wave(perSecond * t)
-            found = found ?? d.moved(to: Vec2(500 + x, 500 + slope * x), at: Double(t))
+            let t = Float(i) / 120, grown = building > 0 ? min(1, 0.25 + 0.75 * t / building) : 1
+            let x = grown * width / 2 * wave(perSecond * t)
+            if let s = d.moved(to: Vec2(500 + x, 500 + slope * x), at: Double(t)) { found.append(s) }
         }
         return found
     }
 
     @Test func tellsGentleFromHard() {
-        #expect(shake(width: 60, perSecond: 5) == .gentle)
-        #expect(shake(width: 320, perSecond: 5) == .hard)
-        #expect(shake(width: 90, perSecond: 2.8) == .gentle, "in no hurry at all")
+        #expect(shake(width: 60, perSecond: 5) == [.gentle])
+        #expect(shake(width: 90, perSecond: 2.8) == [.gentle], "in no hurry at all")
+        #expect(shake(width: 100, perSecond: 5).first == .gentle)
+        #expect(shake(width: 320, perSecond: 5).first == .hard)
+        #expect(shake(width: 170, perSecond: 4).first == .hard)
+    }
+
+    @Test func takesBigSlowSwings() {
+        #expect(shake(width: 500, perSecond: 1.6, seconds: 1.5).first == .hard)
+        #expect(shake(width: 200, perSecond: 1.7, seconds: 2).first == .gentle)
+    }
+
+    @Test func givesTheHandTimeToGetGoing() {
+        #expect(shake(width: 300, perSecond: 4, building: 0.5).first == .hard)
+        // One that grows slowly purrs first, then spins.
+        let found = shake(width: 240, perSecond: 4, seconds: 2, building: 1.5)
+        #expect(found.first == .gentle)
+        #expect(found.contains(.hard))
+    }
+
+    @Test func aPurrTurnsIntoASpin() {
+        var w = Walkthrough()
+        w.cat.handle(.shake(hard: false))
+        w.wait(0.3)
+        #expect(w.cat.clip == .purr)
+        w.cat.handle(.shake(hard: true))
+        w.wait(0.1)
+        #expect(w.cat.clip == .spin)
     }
 
     @Test func forgetsWhatCameBeforeTheShake() {
@@ -683,8 +709,20 @@ extension Cat {
     }
 
     @Test func ignoresOrdinaryMovement() {
-        #expect(shake(width: 8, perSecond: 6) == nil, "a trembling hand")
-        #expect(shake(width: 400, perSecond: 1) == nil, "looking around")
-        #expect(shake(width: 100, perSecond: 5, slope: 1.2) == nil, "up and down")
+        #expect(shake(width: 8, perSecond: 6).isEmpty, "a trembling hand")
+        #expect(shake(width: 30, perSecond: 5, seconds: 3).isEmpty, "fidgeting")
+        #expect(shake(width: 400, perSecond: 1, seconds: 3).isEmpty, "looking around")
+        #expect(shake(width: 100, perSecond: 5, slope: 1.2).isEmpty, "up and down")
+    }
+
+    @Test func ignoresGoingBackAndForthBetweenTwoPlaces() {
+        var d = ShakeDetector(), found: ShakeDetector.Shake?
+        for trip in 0..<8 {
+            for i in 0...30 {  // a quarter of a second on the way, then as long at each end
+                let t = Float(i) / 30, eased = t * t * (3 - 2 * t), x = trip % 2 == 0 ? eased : 1 - eased
+                found = found ?? d.moved(to: Vec2(300 + 500 * x, 500), at: Double(trip) * 0.5 + Double(i) / 120)
+            }
+        }
+        #expect(found == nil)
     }
 }
