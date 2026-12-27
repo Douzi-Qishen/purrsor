@@ -43,6 +43,13 @@ static int test() {
     PostMessageW(settings, WM_APP + 20, 1, WM_LBUTTONUP);
     Sleep(400);
     CHECK(IsWindowVisible(settings))
+    HWND hideTyping = GetDlgItem(settings, 121);
+    CHECK(hideTyping && SendMessageW(hideTyping, BM_GETCHECK, 0, 0) == BST_CHECKED)
+    SendMessageW(hideTyping, BM_CLICK, 0, 0);
+    CHECK(SendMessageW(hideTyping, BM_GETCHECK, 0, 0) == BST_UNCHECKED)
+    SendMessageW(hideTyping, BM_CLICK, 0, 0);
+    CHECK(SendMessageW(hideTyping, BM_GETCHECK, 0, 0) == BST_CHECKED)
+    puts("PASS hide while typing toggles on and off");
     SendMessageW(GetDlgItem(settings, 118), BM_CLICK, 0, 0);
     Sleep(300);
     EnumWindows(examine, 0);
