@@ -36,6 +36,7 @@ Custom coats use the exported CatKit skeleton with a native software renderer. T
 Unsigned Windows build. No external runtime installer needed.
 
 CatKit and app icon © 2026 Leolty, MIT. See LICENSE.
+Windows port © 2026 Douzi-Qishen, MIT. See LICENSE.
 CC0 cat recordings used by the original project
 Mafon2 · https://freesound.org/people/Mafon2/sounds/436541/
 shelbyshark · https://freesound.org/people/shelbyshark/sounds/502052/

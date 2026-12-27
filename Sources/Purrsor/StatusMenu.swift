@@ -121,11 +121,9 @@ import ServiceManagement
         if range.location != NSNotFound { text.addAttribute(.link, value: post, range: range) }
         add("\n" + tr("Built by Claude Code (Opus 5.6 Max).") + "\n")
         add(tr("Source code"), repository)
+        add("\n" + tr("Free and open source under the MIT License."))
         NSApp.comeForward()
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: text,
-            .init(rawValue: "Copyright"): tr("Free and open source under the MIT License."),
-        ])
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: text])
     }
 }
 
