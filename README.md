@@ -7,11 +7,18 @@
   </a>
 </p>
 
-<h3 align="center">Cat got your cursor.</h3>
+# Purrsor for macOS and Windows
 
-<p align="center">A small cat that chases the mouse pointer on your Mac. It swats when you click,<br>meows when you change the volume and naps when you take a break.</p>
+This fork of [Leolty/Purrsor](https://github.com/Leolty/purrsor) includes both desktop versions. Each follows the system language by default and offers Simplified Chinese and English in Settings.
 
-<p align="center"><a href="https://github.com/Leolty/purrsor/releases/latest/download/Purrsor.dmg"><img src="docs/pictures/download.png" width="256" alt="Download for Mac"></a></p>
+| Platform | Source | Build |
+| --- | --- | --- |
+| macOS 14+ | [Swift and Metal](Sources/Purrsor) | Run [scripts/build.sh](#building-it-yourself) from the repository root. This version includes the quick-click drag fix. |
+| Windows 10/11 x64 | [Win32 and C++](windows/) | Run `build-windows.cmd` inside `windows`. See the [build guide](windows/BUILD.md) and [usage notes](windows/README.txt). |
+
+两个版本均支持简体中文和英文。Mac 版在仓库根目录，Windows 版的源码、外观编辑器、毛线球和打包脚本位于 [windows/](windows/)。
+
+## macOS
 
 <p align="center"><a href="https://leoii22.com/purrsor/"><b>Try it in your browser</b></a> · macOS 14 or later · Apple silicon and Intel · free</p>
 
@@ -83,13 +90,15 @@ Rather have somebody else chase your pointer? Another animal takes about 20 line
 
 ## Installing
 
+For this fork, [build the Mac app locally](#building-it-yourself) and copy `build/Purrsor.app` to Applications. The DMG below comes from the upstream project.
+
 1. Open [Purrsor.dmg](https://github.com/Leolty/purrsor/releases/latest/download/Purrsor.dmg) and drag Purrsor into your Applications folder.
 2. Open Purrsor. The first time, macOS says that it can't check the app. Click **Done**.
 3. Open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only need to do this once.
 
 macOS asks because Purrsor isn't notarized by Apple, which requires a paid developer membership. [Apple explains the steps here](https://support.apple.com/102445). If you would rather not override the check, you can [build the app yourself](#building-it-yourself).
 
-GitHub builds every release from the source code in this repository. To confirm that a download is one of those builds, run `gh attestation verify Purrsor.dmg --repo Leolty/purrsor`.
+To check an upstream release, run `gh attestation verify Purrsor.dmg --repo Leolty/purrsor`.
 
 ## Living with it
 
@@ -104,7 +113,7 @@ GitHub builds every release from the source code in this repository. To confirm 
 You need macOS 14 or later and Swift 6.1 or later. The Command Line Tools are enough; Xcode is not required.
 
 ```sh
-git clone https://github.com/Leolty/purrsor.git
+git clone https://github.com/Douzi-Qishen/purrsor.git
 cd purrsor
 scripts/build.sh          # makes build/Purrsor.app
 scripts/test.sh           # runs the tests

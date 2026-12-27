@@ -1,0 +1,12 @@
+# Local build and packaging outputs
+/build/
+/dist/
+/tmp/
+/tools/
+
+# OS and tool caches
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+.zig-cache/
