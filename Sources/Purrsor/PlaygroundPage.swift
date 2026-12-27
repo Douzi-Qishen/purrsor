@@ -16,8 +16,8 @@ import SwiftUI
         Tile(id: "Middle click", clip: .both, still: 0.25) { $0 == .action(.both) },
         Tile(id: "Drag", clip: .stretch, still: 0.2) { $0 == .drag || $0 == .action(.stretch) },
         Tile(id: "Scroll", clip: .roll, still: 0.13) { $0 == .action(.roll) },
-        Tile(id: "Shake gently", clip: .purr, still: 0.18) { $0 == .action(.purr) },
-        Tile(id: "Shake hard", clip: .spin, still: 0.74) { $0 == .action(.spin) },
+        Tile(id: "Pet", clip: .purr, still: 0.18) { $0 == .action(.purr) },
+        Tile(id: "Circle", clip: .spin, still: 0.74) { $0 == .action(.spin) },
         Tile(id: "Volume", clip: .meow, still: 0.42) { $0 == .action(.meow) },
         Tile(id: "Load", clip: .loading, still: 0.3) { $0 == .load },
         Tile(id: "Nap", clip: .sleep, still: 0.45) { $0 == .nap },
@@ -130,7 +130,7 @@ struct PlaygroundPage: View {
         VStack(spacing: 12) {
             VStack(spacing: 3) {
                 Text(headline).font(.system(size: 19, weight: .semibold))
-                Text(tr("Try everything here. A picture lights up when your cat does that trick, and clicking it asks for it.")).font(.system(size: 13)).opacity(0.62)
+                Text(tr("Rub back and forth to pet your cat, or go in circles to make it dizzy. Click a picture to see that trick.")).font(.system(size: 13)).opacity(0.62)
             }
             .padding(.bottom, 4)
             HStack(spacing: 12) {

@@ -38,8 +38,8 @@
     <td align="center"><img src="docs/pictures/load.webp" width="156" alt=""><br><b>Open an app</b><br>sits down until it’s ready</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/pictures/shake.webp" width="156" alt=""><br><b>Shake gently</b><br>purrs and turns around</td>
-    <td align="center"><img src="docs/pictures/shake-hard.webp" width="156" alt=""><br><b>Shake hard</b><br>spins until it falls over</td>
+    <td align="center"><img src="docs/pictures/pet.webp" width="156" alt=""><br><b>Rub back and forth</b><br>that's petting, so it purrs</td>
+    <td align="center"><img src="docs/pictures/circle.webp" width="156" alt=""><br><b>Go in circles</b><br>gets dizzy and falls over</td>
     <td align="center"><img src="docs/pictures/rest.webp" width="156" alt=""><br><b>Take a break</b><br>falls asleep</td>
     <td align="center"><img src="docs/pictures/wake.webp" width="156" alt=""><br><b>Come back</b><br>stretches and gets up</td>
   </tr>

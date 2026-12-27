@@ -51,6 +51,32 @@ import Testing
         #expect(shader.contains("void main()"))
     }
 
+    @Test func recognizesTheSamePlay() throws {
+        let page = try Self.browser("""
+        const play = (width, height, rate) => {
+          const d = new PlayDetector(), found = [];
+          for (let i = 0; i < 300; i++) {
+            const a = 2 * Math.PI * rate * i / 120, s = d.moved([Math.round(500 + width / 2 * Math.sin(a)), Math.round(500 + height / 2 * Math.cos(a))], i / 120);
+            if (s) found.push(s === 'circle' ? i : -i);
+          }
+          return found;
+        };
+        """)
+        for (width, height) in [(20.0, 0.0), (70, 0), (300, 30), (0, 150), (110, 100), (330, 200), (25, 25)] {
+            for rate in [1.3, 2.7, 4.1] {
+                var d = PlayDetector(), mine: [Double] = []
+                for i in 0..<300 {
+                    let a = 2 * Double.pi * rate * Double(i) / 120, x = (500 + width / 2 * sin(a)).rounded(), y = (500 + height / 2 * cos(a)).rounded()
+                    if let s = d.moved(to: Vec2(Float(x), Float(y)), at: Double(i) / 120) { mine.append(Double(s == .circle ? i : -i)) }
+                }
+                let theirs = try Self.numbers(page, "play(\(width), \(height), \(rate))")
+                // The app counts with fewer digits, so after a few rounds it can be a few frames ahead.
+                let isSame = mine.count == theirs.count && zip(mine, theirs).allSatisfy { abs($0 - $1) <= 4 }
+                #expect(isSame, "\(width) by \(height) points, \(rate) times a second: \(mine), \(theirs)")
+            }
+        }
+    }
+
     @Test func drawsTheSameCat() throws {
         let page = try Self.browser("""
         const taste = { fur: [0.5, 0.52, 0.55], pattern: 'socks', eyes: [0.3, 0.7, 0.4], ears: 1.3, tail: 0.7, body: 1.1, eyeSize: 1.2, outline: 1.6 };
@@ -90,7 +116,7 @@ import Testing
         let events: [Int: (Cat.Event, String)] = [
             grabs: (.press(.left), "'press', 'left'"), drops: (.release, "'release'"),
             44: (.press(.left), "'press', 'left'"), 50: (.release, "'release'"), 100: (.press(.right), "'press', 'right'"), 106: (.release, "'release'"), 300: (.scroll, "'scroll'"), 306: (.scroll, "'scroll'"),
-            480: (.volume, "'volume'"), 600: (.shake(hard: false), "'shake', false"), 1130: (.loading(true), "'loading', true"), 1200: (.loading(false), "'loading', false"),
+            480: (.volume, "'volume'"), 600: (.pet, "'pet'"), 1130: (.loading(true), "'loading', true"), 1200: (.loading(false), "'loading', false"),
         ]
         let page = try Self.browser("""
         const track = [\(track.map { "[\($0.x), \($0.y)]" }.joined(separator: ","))], events = { \(events.map { "\($0): [\($1.1)]" }.joined(separator: ", ")) }, names = Object.keys(clips);

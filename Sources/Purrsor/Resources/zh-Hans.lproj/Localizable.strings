@@ -81,7 +81,7 @@
 "Hide while typing" = "键入时隐藏";
 "Makes room for your text. Move the mouse to bring both back." = "打字时隐藏猫咪和光标点，移动鼠标即可恢复。";
 "Sits down after three quiet seconds, then falls asleep." = "鼠标静止 3 秒后，猫咪会坐下，随后入睡。";
-"A meow when the volume changes, a purr when you shake the mouse gently." = "调节音量时猫咪会喵一声，轻晃鼠标时会打呼噜。";
+"A meow when the volume changes, a purr when you pet the cat by rubbing back and forth." = "调节音量时猫咪会喵一声，来回抚摸时会打呼噜。";
 "Voice" = "猫叫声";
 "Real cats. Choose one to hear it." = "真实录音，点选即可试听。";
 "Mix" = "轮换";
@@ -148,7 +148,7 @@
 "Your normal pointer is back" = "已恢复系统指针";
 "The dot is your pointer. The cat chases it." = "光标点指到哪儿，小猫就追到哪儿";
 "Your pointer is a cat now" = "你的指针变成了一只猫";
-"Try everything here. A picture lights up when your cat does that trick, and clicking it asks for it." = "来试试吧。小猫做动作时，对应的图标会亮起。也可以点图标让它做给你看。";
+"Rub back and forth to pet your cat, or go in circles to make it dizzy. Click a picture to see that trick." = "来回移动鼠标摸摸小猫，画圈会让它头晕。点按图标可以预览动作。";
 "Type here, and both make room" = "在这里打字，小猫和光标点会让开";
 "Drag, throw or right-click these. The files are only pretend." = "试试拖动、抛掷或右键点按。这里的文件都是模拟的。";
 "A pretend film" = "模拟观影";
@@ -205,8 +205,8 @@
 "Middle click" = "中键单击";
 "Drag" = "拖动";
 "Scroll" = "滚动";
-"Shake gently" = "轻轻摇动";
-"Shake hard" = "用力摇动";
+"Pet" = "摸摸";
+"Circle" = "画圈";
 "Volume" = "音量";
 "Load" = "加载";
 "Nap" = "打盹";

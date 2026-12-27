@@ -34,7 +34,7 @@ enum Gallery {
 
     private static let tricks: [(name: String, clip: Clip)] = [
         ("move", .walk), ("left", .left), ("right", .right), ("both", .both), ("drag", .stretch), ("load", .loading),
-        ("scroll", .roll), ("volume", .meow), ("shake", .purr), ("shake-hard", .spin), ("rest", .sleep), ("wake", .wake),
+        ("scroll", .roll), ("volume", .meow), ("pet", .purr), ("circle", .spin), ("rest", .sleep), ("wake", .wake),
     ]
 
     /// Writes the frames of one animation per trick, each into a folder of its own.

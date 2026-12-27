@@ -17,7 +17,7 @@ public struct Cat {
         case release
         case scroll
         case volume
-        case shake(hard: Bool)
+        case pet, circle
         /// Something started or finished loading.
         case loading(Bool)
         /// Plays one animation from start to end.
@@ -177,9 +177,12 @@ public struct Cat {
             rest = 0
             if action == .meow, actionTime < 0.7 { return }
             start(.meow)
-        case .shake(let hard):
+        case .pet:
             rest = 0
-            if calm { start(.meow) } else { start(hard ? .spin : .purr) }
+            start(calm ? .meow : .purr)
+        case .circle:
+            rest = 0
+            start(calm ? .meow : .spin)
         case .loading(let on):
             rest = 0
             isLoadingWanted = on
@@ -537,43 +540,99 @@ public struct Cat {
     }
 }
 
-/// Recognizes the pointer being shaken from side to side.
-public struct ShakeDetector {
-    public enum Shake { case gentle, hard }
+/// Recognizes what someone does to the cat with the pointer alone: petting it, which means rubbing back and forth in any direction, and circling around, which makes it dizzy. What counts is the shape of the movement and not its speed.
+public struct PlayDetector {
+    public enum Play { case pet, circle }
 
-    private var track: [(time: Double, at: Vec2)] = []
-    private var quietUntil = -Double.infinity
+    /// A stroke goes at least this far, and a circle is at least this wide, in points. Fidgeting isn't.
+    private static let reach: Float = 26, width: Float = 44
+    /// Strokes and circles that take longer than this, in seconds, are ordinary movement.
+    private static let slowestStroke = 0.65, slowestCircle = 1.2
+    /// How round the movement may be to count as petting. From there on it is a circle. A line has 0, a circle 1, and an ellipse 2.7 times as wide as it is high has this.
+    private static let divide: Float = 0.7
+
+    private struct Point { var time: Double, at: Vec2, path: Float = 0, turned: Float = 0, bent: Float = 0, area: Float = 0 }
+    /// Where the pointer has been, at least a few points apart, so that the steps of its pixels don't look like turns.
+    private var trail: [Point] = []
+    private var strokes = [Strokes(axis: 0), Strokes(axis: 1)]
+    private var last: (time: Double, at: Vec2)?
+    private var pettedUntil = -Double.infinity, circledUntil = -Double.infinity
+
+    /// The places where the pointer turned around, along one axis.
+    private struct Strokes {
+        let axis: Int
+        var corners: [Point] = [], far = Point(time: 0, at: .zero)
+
+        mutating func start(at p: Point) { far = p; corners = [p] }
+
+        /// Returns whether a new stroke has begun.
+        mutating func add(_ p: Point) -> Bool {
+            let from = corners[corners.count - 1]
+            var isNew = false
+            if (p.at[axis] - far.at[axis]) * (far.at[axis] - from.at[axis]) >= 0 {
+                far = p
+            } else if abs(p.at[axis] - far.at[axis]) >= reach {
+                if abs(far.at[axis] - from.at[axis]) >= reach { corners.append(far); isNew = true } else { corners = [far] }
+                far = p
+                if corners.count > 5 { corners.removeFirst() }
+            }
+            if p.time - corners[corners.count - 1].time > slowestStroke { corners = [far]; isNew = false }
+            return isNew
+        }
+    }
 
     public init() {}
 
-    public mutating func reset() { track.removeAll(keepingCapacity: true) }
+    public mutating func reset() { trail.removeAll(keepingCapacity: true); last = nil }
+
+    /// How round a movement was: the area inside, compared with that of as many circles of the same length.
+    private static func roundness(from a: Point, to b: Point) -> Float {
+        let area = b.area - a.area + cross(b.at, a.at) / 2, path = b.path - a.path
+        let rounds = simd_clamp(abs(b.turned - a.turned) / (2 * .pi), 1, 2)
+        return 4 * .pi * rounds * abs(area) / max(1, path * path)
+    }
+
+    private static func cross(_ a: Vec2, _ b: Vec2) -> Float { a.x * b.y - a.y * b.x }
 
     /// Call whenever the pointer has moved.
-    public mutating func moved(to p: Vec2, at time: Double) -> Shake? {
-        track.append((time, p))
-        track.removeAll { time - $0.time > 0.8 }
-        guard time > quietUntil, track.count >= 8 else { return nil }
-        // Count the places where it turned around after a real swing. Distance and time count from the first of them, so that whatever came before the shake makes no difference.
-        var turns = 0, direction: Float = 0, extreme = track[0].at.x, path = Vec2.zero, since = track[0].time
-        for (a, b) in zip(track, track.dropFirst()) {
-            let d = b.at - a.at
-            if d.x != 0 {
-                let s: Float = d.x > 0 ? 1 : -1
-                if s != direction {
-                    if abs(a.at.x - extreme) > 14 {
-                        turns += 1
-                        if turns == 1 { path = .zero; since = a.time }
-                    }
-                    extreme = a.at.x
-                    direction = s
-                }
-            }
-            path += Vec2(abs(d.x), abs(d.y))
+    public mutating func moved(to p: Vec2, at time: Double) -> Play? {
+        defer { last = (time, p) }
+        guard let last, !trail.isEmpty, time - last.time < 0.12 else {  // a hand that pauses isn't playing
+            let start = Point(time: time, at: last?.at ?? p)
+            trail = [start]
+            for i in strokes.indices { strokes[i].start(at: start) }
+            return nil
         }
-        guard turns >= 4, path.x > path.y * 1.5 else { return nil }
-        let speed = Double(path.x) / max(0.12, time - since)
-        reset()
-        quietUntil = time + 0.7
-        return speed > 1750 ? .hard : .gentle
+        let before = trail[trail.count - 1], step = p - before.at, length = simd_length(step)
+        guard length >= 6 else { return nil }
+        var here = Point(time: time, at: p, path: before.path + length, turned: before.turned, bent: before.bent, area: before.area + Self.cross(before.at, p) / 2)
+        if trail.count > 1 {
+            let old = before.at - trail[trail.count - 2].at
+            let turn = atan2(Self.cross(old, step), simd_dot(old, step))
+            here.turned += turn
+            here.bent += max(0, abs(turn) - 0.1)  // whole pixels make every line tremble a little
+        }
+        trail.append(here)
+        if let first = trail.firstIndex(where: { time - $0.time <= 2 * Self.slowestCircle }), first > 60 { trail.removeFirst(first) }
+
+        var isPetting = false
+        for i in strokes.indices where strokes[i].add(here) && strokes[i].corners.count == 5 {
+            // Four strokes are done and the fifth has begun. They keep going to the same two places, although the first one may be shorter.
+            let c = strokes[i].corners, a = c[0], b = c[4], stroke = (b.path - a.path) / 4
+            if simd_distance(a.at, c[2].at) < 0.75 * stroke, max(simd_distance(c[1].at, c[3].at), simd_distance(c[2].at, b.at)) < 0.4 * stroke, Self.roundness(from: a, to: b) < Self.divide { isPetting = true }
+        }
+        guard time > circledUntil else { return nil }
+
+        // Two circles in the same direction, without zigzags. The last bit of the second one may be missing.
+        if let a = trail.last(where: { abs(here.turned - $0.turned) >= 3.9 * .pi }), time - a.time <= 2 * Self.slowestCircle, here.bent - a.bent < 4.1 * .pi,
+           here.path - a.path >= 2 * .pi * Self.width, Self.roundness(from: a, to: here) >= Self.divide {
+            reset()
+            circledUntil = time + 0.7
+            return .circle
+        }
+        guard isPetting, time > pettedUntil else { return nil }
+        // This leaves the trail alone, so that circles can follow at once.
+        pettedUntil = time + 0.7
+        return .pet
     }
 }

@@ -1,5 +1,5 @@
 // The project page: the visitor's pointer becomes the mark, and the cat is after it.
-import { Cat, Mark, Painter, ShakeDetector, clips, dotRadius, dressed, drawEffects, effectBounds, hasEffect, markReach, pets, pose, ranges, restHeading } from './cat.js';
+import { Cat, Mark, Painter, PlayDetector, clips, dotRadius, dressed, drawEffects, effectBounds, hasEffect, markReach, pets, pose, ranges, restHeading } from './cat.js';
 import { data } from './data.js';
 
 const $ = id => document.getElementById(id), root = document.documentElement;
@@ -44,7 +44,7 @@ let pet = now(0);
 
 // MARK: The cat and the mark, above everything else
 
-const cat = new Cat([0, 0], pet), mark = new Mark(), shakes = new ShakeDetector();
+const cat = new Cat([0, 0], pet), mark = new Mark(), plays = new PlayDetector();
 cat.calm = isCalm;
 
 /** Who moves the mark. `show`: it moves by itself until someone takes over. `mouse`: the visitor. `home`: nobody, and the cat naps at the top of the page. Except for `mouse`, everything stays with the page when that scrolls. */
@@ -62,7 +62,7 @@ const corner = () => { const r = place(hero, innerWidth > 760 ? 0.70 : 0.42, 1);
 const script = [
   { wait: 1.4 }, { to: () => place(document.querySelector('.wordmark'), 0.63, 0.62), time: 0.9 }, { wait: 0.6 }, { press: 'left' }, { wait: 1.5 },
   { to: () => place(document.querySelector('.wordmark'), 0.2, 1.12), time: 1.1 }, { wait: 1.5 }, { to: () => place(document.querySelector('.buy .sticker'), 0.8, 0.5), time: 0.8 }, { wait: 0.7 }, { press: 'left' }, { wait: 1.6 },
-  { to: corner, time: 1.0 }, { wait: 2.4 }, { shake: false }, { wait: 12 },
+  { to: corner, time: 1.0 }, { wait: 2.4 }, { play: 'pet' }, { wait: 12 },
 ];
 let act = 0, actTime = 0, from = [0, 0], rests = 0;
 
@@ -73,7 +73,7 @@ function perform(dt) {
   actTime += dt;
   if (step.to) { const goal = step.to(), t = ease(actTime / step.time); at = [lerp(from[0], goal[0], t), lerp(from[1], goal[1], t)]; }
   if (step.press) { cat.handle('press', step.press); setTimeout(() => cat.handle('release'), 110); }
-  if ('shake' in step) cat.handle('shake', step.shake);
+  if (step.play) cat.handle(step.play);
   if (actTime >= (step.time ?? step.wait ?? 0)) { act = (act + 1) % script.length; actTime = 0; }
 }
 
@@ -86,7 +86,7 @@ function shift(dx, dy) {
 
 function enter(next) {
   if (next === mode) return;
-  if (next === 'mouse') { shift(-scrollX, -scrollY); suggest('Now click, scroll, or give the mouse a shake.'); } else if (mode === 'mouse') { shift(scrollX, scrollY); at = corner(); cat.jump(at); }
+  if (next === 'mouse') { shift(-scrollX, -scrollY); suggest('Now click, scroll, rub back and forth, or go in circles.'); } else if (mode === 'mouse') { shift(scrollX, scrollY); at = corner(); cat.jump(at); }
   mode = next; act = 0; actTime = 0; rests = 0;
   root.classList.toggle('cat', mode === 'mouse');
 }
@@ -226,8 +226,8 @@ function follow(e) {
   if (mode === 'home') return;
   if (mode === 'show') enter('mouse');
   at = hand;
-  const shake = shakes.moved(at, performance.now() / 1000);
-  if (shake) { cat.handle('shake', shake === 'hard'); suggest(); }
+  const play = plays.moved(at, performance.now() / 1000);
+  if (play) { cat.handle(play); suggest(); }
 }
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') follow(e); });
 root.addEventListener('pointerleave', () => { isInside = false; });
@@ -354,7 +354,7 @@ class Studio {
 const doing = { Move: () => cat.clip === 'walk' || cat.clip === 'run', Drag: () => cat.isDragging || cat.action === 'stretch', Load: () => cat.clip === 'loading', Rest: () => ['sit', 'lieDown', 'sleep'].includes(cat.clip) };
 const isDoing = t => mode === 'mouse' && (doing[t.name] ? doing[t.name]() : cat.action === t.clip);
 const tiles = [['Move', 'walk', 0.62], ['Left click', 'left', 0.24], ['Right click', 'right', 0.27], ['Middle click', 'both', 0.25], ['Drag', 'stretch', 0.2], ['Load', 'loading', 0.3],
-  ['Scroll', 'roll', 0.13], ['Volume', 'meow', 0.42], ['Shake gently', 'purr', 0.18], ['Shake hard', 'spin', 0.74], ['Rest', 'sleep', 0.45], ['Wake up', 'wake', 0.55]].map(([name, clip, still]) => {
+  ['Scroll', 'roll', 0.13], ['Volume', 'meow', 0.42], ['Pet', 'purr', 0.18], ['Circle', 'spin', 0.74], ['Rest', 'sleep', 0.45], ['Wake up', 'wake', 0.55]].map(([name, clip, still]) => {
   const canvas = make('canvas', { width: 312, height: 300 }), button = make('button', { type: 'button' }, canvas, name), t = { name, clip, still, button, c: canvas.getContext('2d'), glow: 0, time: null, isHovered: false };
   button.addEventListener('pointerenter', () => { t.isHovered = true; t.time = null; });
   button.addEventListener('pointerleave', () => { t.isHovered = false; });

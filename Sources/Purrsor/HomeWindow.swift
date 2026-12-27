@@ -108,7 +108,7 @@ import SwiftUI
         print("clicks on the link:", model.playground.clicks)
         click(500, 341); print("the field is in use:", window.firstResponder is NSTextView)
         (window.firstResponder as? NSTextView)?.insertText("meow", replacementRange: NSRange(location: 0, length: 0)); RunLoop.main.run(until: Date() + 0.2); print("typed:", model.playground.words)
-        for (name, x, y) in [("Film", 505, 560), ("Film again", 505, 560), ("Shake hard", 160, 560), ("Reset", 795, 435)] as [(String, CGFloat, CGFloat)] {
+        for (name, x, y) in [("Film", 505, 560), ("Film again", 505, 560), ("Circle", 160, 560), ("Reset", 795, 435)] as [(String, CGFloat, CGFloat)] {
             if name == "Reset" { model.preferences.feel.chase = 0.3 }
             send(.leftMouseDown, x, y); send(.leftMouseUp, x, y)
             RunLoop.main.run(until: Date() + 0.3)
