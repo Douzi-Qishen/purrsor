@@ -56,7 +56,7 @@ struct SettingsPage: View {
                 line
                 toggle("Naps", "Sits down after three quiet seconds, then falls asleep.", $preferences.naps)
                 line
-                toggle("Sounds", "A meow when the volume changes, a purr when you shake the mouse gently.", $preferences.sounds)
+                toggle("Sounds", "A meow when the volume changes, a purr when you pet the cat by rubbing back and forth.", $preferences.sounds)
                 if preferences.sounds, preferences.pet.call == nil {
                     line
                     item("Voice", "Real cats. Choose one to hear it.") { sounds("Voice", .meow, Voice.Kind.allCases, $preferences.voice, \.title) }

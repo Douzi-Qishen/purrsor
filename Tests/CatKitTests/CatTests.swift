@@ -406,7 +406,7 @@ extension Cat {
         var p = Vec2(500, 500), v = Vec2.zero
         for _ in 0..<6000 {
             if random.unit() < 0.01 { v = random.unit() < 0.4 ? .zero : Vec2(random.range(-1500, 1500), random.range(-900, 900)) }
-            if random.unit() < 0.006 { w.cat.handle([.press(.left), .press(.right), .press(.both), .scroll, .volume, .release, .shake(hard: true), .shake(hard: false)].randomElement(using: &random)!) }
+            if random.unit() < 0.006 { w.cat.handle([.press(.left), .press(.right), .press(.both), .scroll, .volume, .release, .circle, .pet].randomElement(using: &random)!) }
             p += v / 120
             w.cat.step(1 / 120, pointer: p)
             let now = w.cat.frame.pose
@@ -489,7 +489,7 @@ extension Cat {
             #expect(w.cat.isHolding)
         }
         #expect(w.cat.frame.pose[.mouth] > 0.2, "it can meow at the same time")
-        w.cat.handle(.shake(hard: true))
+        w.cat.handle(.circle)
         w.wait(0.5, at: Vec2(620, 500))
         #expect(!w.cat.isHolding && w.cat.clip == .spin)
     }
@@ -552,7 +552,7 @@ extension Cat {
         var w = Walkthrough()
         w.wait(0.5)
         let before = w.cat.position
-        w.cat.handle(.shake(hard: true))
+        w.cat.handle(.circle)
         w.run(1) { Vec2(500 + 400 * $0, 500) }
         #expect(w.cat.position == before)
         #expect(w.cat.isBusy && w.cat.dot > 0.95)
@@ -566,7 +566,7 @@ extension Cat {
 
     @Test func runsBackInsteadOfTeleporting() {
         var w = Walkthrough()
-        w.cat.handle(.shake(hard: false))
+        w.cat.handle(.pet)
         w.wait(Clip.purr.duration - 0.05, at: Vec2(1500, 500))
         var last = w.cat.position, fastest: Float = 0
         w.wait(1.5, at: Vec2(1500, 500), every: { fastest = max(fastest, simd_distance($0.position, last) * 120); last = $0.position })
@@ -576,7 +576,7 @@ extension Cat {
     @Test func calmCatsDoNotSpin() {
         var w = Walkthrough()
         w.cat.calm = true
-        w.cat.handle(.shake(hard: true))
+        w.cat.handle(.circle)
         #expect(w.cat.clip == .meow)
         w.wait(1.2)
         w.cat.handle(.scroll)
@@ -658,71 +658,93 @@ extension Cat {
     }
 }
 
-@Suite struct Shaking {
-    /// Swings from side to side and reports what was recognized. The hand may need some seconds to reach the full width.
-    func shake(width: Float, perSecond: Float, slope: Float = 0, seconds: Double = 1, building: Float = 0) -> [ShakeDetector.Shake] {
-        var d = ShakeDetector(), found: [ShakeDetector.Shake] = []
+@Suite struct Playing {
+    /// Moves the pointer for a while and reports what was recognized. The path gets the time, and pixels are whole.
+    func play(seconds: Double = 2, _ path: (Float) -> Vec2) -> [PlayDetector.Play] {
+        var d = PlayDetector(), found: [PlayDetector.Play] = [], last: Vec2?
         for i in 0..<Int(seconds * 120) {
-            let t = Float(i) / 120, grown = building > 0 ? min(1, 0.25 + 0.75 * t / building) : 1
-            let x = grown * width / 2 * wave(perSecond * t)
-            if let s = d.moved(to: Vec2(500 + x, 500 + slope * x), at: Double(t)) { found.append(s) }
+            let t = Float(i) / 120, raw = path(t), p = Vec2((700 + raw.x).rounded(), (500 + raw.y).rounded())
+            if p == last { continue }
+            last = p
+            if let s = d.moved(to: p, at: Double(t)) { found.append(s) }
         }
         return found
     }
 
-    @Test func tellsGentleFromHard() {
-        #expect(shake(width: 60, perSecond: 5) == [.gentle])
-        #expect(shake(width: 90, perSecond: 2.8) == [.gentle], "in no hurry at all")
-        #expect(shake(width: 100, perSecond: 5).first == .gentle)
-        #expect(shake(width: 320, perSecond: 5).first == .hard)
-        #expect(shake(width: 170, perSecond: 4).first == .hard)
+    /// Rubs along a line, in degrees, or along a flat loop.
+    func rub(_ width: Float, _ perSecond: Float, along degrees: Float = 0, height: Float = 0, seconds: Double = 2) -> [PlayDetector.Play] {
+        let c = cos(degrees * .pi / 180), s = sin(degrees * .pi / 180)
+        return play(seconds: seconds) { t in
+            let x = width / 2 * wave(perSecond * t), y = height / 2 * wave(perSecond * t + 0.25)
+            return Vec2(x * c - y * s, x * s + y * c)
+        }
     }
 
-    @Test func takesBigSlowSwings() {
-        #expect(shake(width: 500, perSecond: 1.6, seconds: 1.5).first == .hard)
-        #expect(shake(width: 200, perSecond: 1.7, seconds: 2).first == .gentle)
+    @Test func rubbingIsPettingAtAnySpeed() {
+        for width in [Float(60), 120, 250, 500] {
+            for rate in [Float(1.4), 2, 3, 5] {
+                for angle in [Float(0), 45, 90, 160] {
+                    let found = Set(rub(width, rate, along: angle, seconds: 3))
+                    #expect(found == [.pet], "\(width) points, \(rate) times a second, \(angle) degrees: \(found)")
+                }
+            }
+        }
+        #expect(Set(rub(200, 3, height: 40)) == [.pet], "nobody rubs in a perfect line")
     }
 
-    @Test func givesTheHandTimeToGetGoing() {
-        #expect(shake(width: 300, perSecond: 4, building: 0.5).first == .hard)
-        // One that grows slowly purrs first, then spins.
-        let found = shake(width: 240, perSecond: 4, seconds: 2, building: 1.5)
-        #expect(found.first == .gentle)
-        #expect(found.contains(.hard))
+    @Test func goingAroundIsACircleAtAnySpeed() {
+        for width in [Float(60), 120, 250, 500] {
+            for rate in [Float(1.1), 2, 3, 5] {
+                for height in [width, -width, width * 0.55] {
+                    let found = Set(rub(width, rate, along: 20, height: height, seconds: 3))
+                    #expect(found == [.circle], "\(width) by \(height) points, \(rate) times a second: \(found)")
+                }
+            }
+        }
+    }
+
+    @Test func staysAwayFromTheMiddle() {
+        // One and a half circles are not enough, and neither are three strokes.
+        #expect(rub(200, 2, height: 200, seconds: 0.75).isEmpty)
+        #expect(rub(200, 2, seconds: 0.75).isEmpty)
+        #expect(rub(200, 2, height: 200, seconds: 1.2) == [.circle])
+        #expect(rub(200, 2, seconds: 1.2) == [.pet])
+    }
+
+    @Test func circlesMayDriftAndGrow() {
+        #expect(Set(play { t in Vec2(90 * wave(2 * t) + 60 * t, 80 * wave(2 * t + 0.25)) }) == [.circle])
+        #expect(play { t in (30 + 60 * t) * Vec2(wave(2.5 * t), wave(2.5 * t + 0.25)) }.contains(.circle))
     }
 
     @Test func aPurrTurnsIntoASpin() {
+        // Rubbing first, then circles, without a pause.
+        let found = play(seconds: 3) { t in t < 1.5 ? Vec2(100 * wave(2 * t), 0) : Vec2(100 * wave(2 * t), 100 * wave(2 * t + 0.25) + 100) }
+        #expect(found.first == .pet)
+        #expect(found.contains(.circle))
         var w = Walkthrough()
-        w.cat.handle(.shake(hard: false))
+        w.cat.handle(.pet)
         w.wait(0.3)
         #expect(w.cat.clip == .purr)
-        w.cat.handle(.shake(hard: true))
+        w.cat.handle(.circle)
         w.wait(0.1)
         #expect(w.cat.clip == .spin)
     }
 
-    @Test func forgetsWhatCameBeforeTheShake() {
-        var d = ShakeDetector(), found: ShakeDetector.Shake?
-        for i in 0..<60 { found = found ?? d.moved(to: Vec2(300 + Float(i), 500), at: Double(i) / 120) }  // half a second of ambling along
-        for i in 60..<140 { found = found ?? d.moved(to: Vec2(360 + 110 * wave(5 * Float(i - 60) / 120), 500), at: Double(i) / 120) }
-        #expect(found == .hard)
+    @Test func forgetsWhatCameBefore() {
+        #expect(play { t in t < 0.5 ? Vec2(-300 + 120 * t, 0) : Vec2(-240 + 110 * wave(3 * (t - 0.5)), 0) }.first == .pet)
     }
 
     @Test func ignoresOrdinaryMovement() {
-        #expect(shake(width: 8, perSecond: 6).isEmpty, "a trembling hand")
-        #expect(shake(width: 30, perSecond: 5, seconds: 3).isEmpty, "fidgeting")
-        #expect(shake(width: 400, perSecond: 1, seconds: 3).isEmpty, "looking around")
-        #expect(shake(width: 100, perSecond: 5, slope: 1.2).isEmpty, "up and down")
-    }
-
-    @Test func ignoresGoingBackAndForthBetweenTwoPlaces() {
-        var d = ShakeDetector(), found: ShakeDetector.Shake?
-        for trip in 0..<8 {
-            for i in 0...30 {  // a quarter of a second on the way, then as long at each end
-                let t = Float(i) / 30, eased = t * t * (3 - 2 * t), x = trip % 2 == 0 ? eased : 1 - eased
-                found = found ?? d.moved(to: Vec2(300 + 500 * x, 500), at: Double(trip) * 0.5 + Double(i) / 120)
-            }
+        #expect(rub(8, 6).isEmpty, "a trembling hand")
+        #expect(rub(25, 5, seconds: 3).isEmpty, "fidgeting")
+        #expect(rub(20, 3, height: 20, seconds: 3).isEmpty, "fidgeting in circles")
+        #expect(rub(500, 0.6, seconds: 5).isEmpty, "looking around")
+        #expect(play { t in Vec2(400 * t, 60 * wave(3 * t)) }.isEmpty, "a wavy way to somewhere else")
+        // Back and forth between two places, with a quarter of a second at each end.
+        let trips = play(seconds: 5) { t in
+            let trip = Int(t / 0.5), u = min(1, (t - Float(trip) * 0.5) * 4), eased = u * u * (3 - 2 * u)
+            return Vec2(500 * (trip % 2 == 0 ? eased : 1 - eased), 0)
         }
-        #expect(found == nil)
+        #expect(trips.isEmpty)
     }
 }

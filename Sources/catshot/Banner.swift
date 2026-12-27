@@ -25,10 +25,10 @@ struct Banner {
         all.append((12.9, .sleep))
         return all
     }()
-    /// When the pointer is shaken, how far to each side, and how often per second.
-    private static let shakes: [(during: Range<Double>, reach: Float, rate: Float)] = [(8.3..<8.9, 86, 6)]
+    /// When the pointer goes in circles, how large they are and how many.
+    private static let circles: (during: Range<Double>, radius: Float, count: Float) = (8.0..<9.0, 44, 3)
     private static let captions: [(Range<Double>, String)] = [
-        (0.5..<1.2, "MOVE"), (1.35..<2.0, "CLICK"), (2.75..<3.6, "RIGHT CLICK"), (4.65..<5.8, "CHANGE THE VOLUME"), (6.05..<7.6, "SCROLL"), (8.3..<11.1, "SHAKE IT"), (12.9..<16.0, "TAKE A BREAK"),
+        (0.5..<1.2, "MOVE"), (1.35..<2.0, "CLICK"), (2.75..<3.6, "RIGHT CLICK"), (4.65..<5.8, "CHANGE THE VOLUME"), (6.05..<7.6, "SCROLL"), (8.0..<11.1, "GO IN CIRCLES"), (12.9..<16.0, "TAKE A BREAK"),
     ]
     private static let nudge = 15.9, length = 18.4
 
@@ -58,7 +58,10 @@ struct Banner {
             let side = simd_normalize(Vec2(-d.y, d.x))
             p += d * s + side * m.arc * sin(.pi * s)
         }
-        for s in shakes where s.during.contains(t) { p.x += s.reach * sin(Float(t - s.during.lowerBound) * 2 * .pi * s.rate) }
+        if circles.during.contains(t) {
+            let u = Float((t - circles.during.lowerBound) / (circles.during.upperBound - circles.during.lowerBound)), angle = 2 * .pi * circles.count * u * u * (3 - 2 * u)
+            p += circles.radius * Vec2(sin(angle), cos(angle) - 1)
+        }
         if t > nudge { p.x += 3 * Float(min(1, (t - nudge) * 8)) }
         return p
     }
@@ -68,7 +71,7 @@ struct Banner {
 
     static func shoot(_ renderer: CatRenderer, to folder: URL, pixels: CGFloat = 1.5) throws {
         let reels = try cards.map { try Reel(folder.appendingPathComponent($0.0), framesPerSecond: framesPerSecond) }
-        var cat = Cat(at: pointer(at: 0)), shaking = ShakeDetector(), pending = cues[...], effect: Float = 0, last = pointer(at: 0), dot = Laser(), hasHit = false
+        var cat = Cat(at: pointer(at: 0)), playing = PlayDetector(), pending = cues[...], effect: Float = 0, last = pointer(at: 0), dot = Laser(), hasHit = false
         cat.size = 1.6
         cat.jump(to: last)
         var letters = Lettering.headline("PURRSOR").map { Letter(path: $0, foot: CGPoint(x: $0.boundingBox.midX, y: $0.boundingBox.maxY)) }
@@ -86,7 +89,7 @@ struct Banner {
                     case .sleep: cat.handle(.perform(.sleep))
                     }
                 }
-                if p != last, let s = shaking.moved(to: p, at: t) { cat.handle(.shake(hard: s == .hard)) }
+                if p != last, let play = playing.moved(to: p, at: t) { cat.handle(play == .circle ? .circle : .pet) }
                 last = p
                 cat.step(Float(dt), pointer: p)
 

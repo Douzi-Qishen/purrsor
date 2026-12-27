@@ -29,7 +29,7 @@ import QuartzCore
 
     private var cat: Cat
     private var yarn: YarnWindow?
-    private var shaking = ShakeDetector()
+    private var playing = PlayDetector()
     private var overlays: [Overlay] = []
     private var link: CADisplayLink?
     private var linkedDisplay: CGDirectDisplayID = 0
@@ -111,7 +111,7 @@ import QuartzCore
         cat.yard = yard
         cat.jump(to: Vec2(Float(at.x), Float(at.y)))
         inputs.skip()
-        shaking.reset()
+        playing.reset()
         catOpacity = 0
         laserOpacity = 0
         frames = 0
@@ -283,7 +283,7 @@ import QuartzCore
         if p != at {
             at = p
             presence.moved(to: Vec2(Float(p.x), Float(p.y)), at: now)
-            if CGEventSource.buttonState(.combinedSessionState, button: .left) { shaking.reset() } else if let shake = shaking.moved(to: Vec2(Float(p.x), Float(p.y)), at: now) { cat.handle(.shake(hard: shake == .hard)) }
+            if CGEventSource.buttonState(.combinedSessionState, button: .left) { playing.reset() } else if let play = playing.moved(to: Vec2(Float(p.x), Float(p.y)), at: now) { cat.handle(play == .circle ? .circle : .pet) }
         }
         #if DEBUG
         let isReal = Rehearsal.shared == nil

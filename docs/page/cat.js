@@ -625,7 +625,7 @@ export class Cat {
     };
   }
 
-  /** Events: press (paw), release, scroll, volume, shake (hard), loading (on), perform (clip). */
+  /** Events: press (paw), release, scroll, volume, pet, circle, loading (on), perform (clip). */
   handle(event, detail) {
     if (event !== 'perform') this.rest = 0;
     switch (event) {
@@ -643,7 +643,7 @@ export class Cat {
         if (this.action !== 'roll') this.start('roll');
         break;
       case 'volume': if (!(this.action === 'meow' && this.actionTime < 0.7)) this.start('meow'); break;
-      case 'shake': this.start(this.calm ? 'meow' : detail ? 'spin' : 'purr'); break;
+      case 'pet': case 'circle': this.start(this.calm ? 'meow' : event === 'circle' ? 'spin' : 'purr'); break;
       case 'loading':
         this.isLoadingWanted = detail;
         if (detail && !this.isLoading) { this.isLoading = true; this.loadingUntil = this.clock + 1.2; }
@@ -896,35 +896,62 @@ export class Cat {
   get frame() { return { pose: this.shown, heading: this.facing.x, pet: this.#pet, spinner: this.isLoading ? fract(Math.floor(this.clock * 10) / 8) : null }; }
 }
 
-/** Recognizes the pointer being shaken from side to side. */
-export class ShakeDetector {
-  corners = []; far = null; last = null; quietUntil = -Infinity; purredUntil = -Infinity;
-  moved([x, y], time) {
-    const { last } = this, here = this.last = { time, x, climbed: 0, y };
-    if (!last || time - last.time >= 0.12) {
-      this.corners = [this.far = { time, x: last?.x ?? x, climbed: 0 }];
+/** Recognizes petting, which is rubbing back and forth, and circling around. The shape counts, not the speed. The app's PlayDetector explains the details. */
+export class PlayDetector {
+  trail = []; strokes = [0, 1].map(axis => ({ axis, corners: [], far: null })); last = null; pettedUntil = -Infinity; circledUntil = -Infinity;
+  static cross(a, b) { return a[0] * b[1] - a[1] * b[0]; }
+  static roundness(a, b) {
+    const { cross } = PlayDetector, area = b.area - a.area + cross(b.at, a.at) / 2, path = b.path - a.path;
+    const rounds = Math.min(2, Math.max(1, Math.abs(b.turned - a.turned) / (2 * Math.PI)));
+    return 4 * Math.PI * rounds * Math.abs(area) / Math.max(1, path * path);
+  }
+  static add(s, p) {
+    const k = s.axis, from = s.corners.at(-1), { far } = s;
+    let isNew = false;
+    if ((p.at[k] - far.at[k]) * (far.at[k] - from.at[k]) >= 0) s.far = p;
+    else if (Math.abs(p.at[k] - far.at[k]) >= 26) {
+      if (Math.abs(far.at[k] - from.at[k]) >= 26) { s.corners.push(far); isNew = true; } else s.corners = [far];
+      s.far = p;
+      if (s.corners.length > 5) s.corners.shift();
+    }
+    if (p.time - s.corners.at(-1).time > 0.65) { s.corners = [s.far]; isNew = false; }
+    return isNew;
+  }
+  moved(p, time) {
+    const { last, trail } = this, { cross, roundness } = PlayDetector;
+    this.last = { time, at: p };
+    if (!last || !trail.length || time - last.time >= 0.12) {
+      const start = { time, at: last?.at ?? p, path: 0, turned: 0, bent: 0, area: 0 };
+      this.trail = [start];
+      for (const s of this.strokes) { s.far = start; s.corners = [start]; }
       return null;
     }
-    here.climbed = last.climbed + Math.abs(y - last.y);
-    const from = this.corners.at(-1), { far } = this;
-    let hasTurned = false;
-    if ((x - far.x) * (far.x - from.x) >= 0) this.far = here;
-    else if (Math.abs(x - far.x) >= 40) {
-      if (Math.abs(far.x - from.x) >= 40) { this.corners.push(far); hasTurned = true; } else this.corners = [far];
-      this.far = here;
-      if (this.corners.length > 7) this.corners.shift();
+    const before = trail.at(-1), step = [p[0] - before.at[0], p[1] - before.at[1]], length = Math.hypot(...step);
+    if (length < 6) return null;
+    const here = { time, at: p, path: before.path + length, turned: before.turned, bent: before.bent, area: before.area + cross(before.at, p) / 2 };
+    if (trail.length > 1) {
+      const b = trail.at(-2).at, old = [before.at[0] - b[0], before.at[1] - b[1]];
+      const turn = Math.atan2(cross(old, step), dot(old, step));
+      here.turned += turn; here.bent += Math.max(0, Math.abs(turn) - 0.1);
     }
-    if (time - this.corners.at(-1).time > 0.45) this.corners = [this.far];
-    const c = this.corners, n = c.length - 1;
-    if (!(hasTurned && n >= 4 && time > this.quietUntil)) return null;
-    let across = 0;
-    for (let i = 1; i <= n; i++) across += Math.abs(c[i].x - c[i - 1].x);
-    if (!(across > (c[n].climbed - c[0].climbed) * 1.5)) return null;
-    const pace = (Math.abs(c[n - 1].x - c[n - 2].x) + Math.abs(c[n].x - c[n - 1].x)) / Math.max(0.02, c[n].time - c[n - 2].time);
-    if (pace > 1150) { this.corners = [this.far]; this.quietUntil = time + 0.7; return 'hard'; }
-    if (n < 5 || time <= this.purredUntil) return null;
-    this.purredUntil = time + 0.7;
-    return 'gentle';
+    trail.push(here);
+    const first = trail.findIndex(q => time - q.time <= 2.4);
+    if (first > 60) trail.splice(0, first);
+    let isPetting = false;
+    for (const s of this.strokes) {
+      if (!PlayDetector.add(s, here) || s.corners.length !== 5) continue;
+      const c = s.corners, a = c[0], b = c[4], stroke = (b.path - a.path) / 4, apart = (p, q) => Math.hypot(p.at[0] - q.at[0], p.at[1] - q.at[1]);
+      if (apart(a, c[2]) < 0.75 * stroke && Math.max(apart(c[1], c[3]), apart(c[2], b)) < 0.4 * stroke && roundness(a, b) < 0.7) isPetting = true;
+    }
+    if (time <= this.circledUntil) return null;
+    const a = trail.findLast(q => Math.abs(here.turned - q.turned) >= 3.9 * Math.PI);
+    if (a && time - a.time <= 2.4 && here.bent - a.bent < 4.1 * Math.PI && here.path - a.path >= 88 * Math.PI && roundness(a, here) >= 0.7) {
+      this.trail = []; this.last = null; this.circledUntil = time + 0.7;
+      return 'circle';
+    }
+    if (!isPetting || time <= this.pettedUntil) return null;
+    this.pettedUntil = time + 0.7;
+    return 'pet';
   }
 }
 

@@ -2,9 +2,8 @@
 
 ## Unreleased
 
-- **Shaking hard is easier:** it takes about a third less speed, and only the latest swings count, so your hand has time to get going. Big, slower swings work too.
-- **Shaking gently takes more intent:** small fidgeting doesn't make the cat purr anymore.
-- A gentle shake that grows turns the purr into a spin.
+- **Pet the cat** by rubbing the pointer back and forth, in any direction, and it purrs. **Go in circles** twice, and it gets dizzy and falls over. These replace the gentle and the hard shake, which only differed in speed and were easy to mix up. Speed doesn't matter anymore.
+- Small fidgeting doesn't make the cat purr anymore.
 
 ## 1.3.1 (2026-12-25)
 
