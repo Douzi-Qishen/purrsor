@@ -57,6 +57,34 @@ int WINAPI wWinMain(HINSTANCE app, HINSTANCE, LPWSTR, int) {
     ULONG_PTR token = 0;
     if (GdiplusStartup(&token, &input, nullptr) != Ok || !paths() || !loadAtlas() || !makeWindows())
         return 1;
+    RAWKEYBOARD key = {};
+    key.Message = WM_KEYDOWN;
+    for (int v : {int('A'), int('0'), VK_OEM_1, VK_SPACE, VK_RETURN, VK_BACK, VK_DELETE, VK_PROCESSKEY}) {
+        key.VKey = v;
+        assert(typingKey(key, false));
+        assert(!typingKey(key, true));
+        key.Flags = RI_KEY_BREAK;
+        assert(!typingKey(key, false));
+        key.Flags = 0;
+    }
+    for (int v : {VK_MENU, VK_CONTROL, VK_LWIN, VK_SHIFT, VK_VOLUME_UP, VK_F5, VK_LEFT, VK_ESCAPE}) {
+        key.VKey = v;
+        assert(!typingKey(key, false));
+    }
+    assert(hideWhileTyping && control(HideWhileTyping));
+    presence.typed(220, 240);
+    SendMessageW(control(HideWhileTyping), BM_CLICK, 0, 0);
+    assert(!hideWhileTyping && !presence.typing);
+    SendMessageW(control(HideWhileTyping), BM_CLICK, 0, 0);
+    assert(hideWhileTyping);
+    cat.reset(300, 250, 40.5, true);
+    RECT display = {0, 0, 1200, 800};
+    for (int alpha : {0, 128, 255}) {
+        if (!paintCat(40.5, display, alpha) || previousAlpha != alpha)
+            return 24;
+        visible = true; // exercise same-frame opacity changes
+    }
+    hideCat();
     hotkey = true;
     language = 2;
     translate();

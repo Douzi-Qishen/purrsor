@@ -45,7 +45,8 @@ enum Cmd {
     Hide,
     AppearanceButton,
     YarnButton,
-    RecallYarn
+    RecallYarn,
+    HideWhileTyping
 };
 static HINSTANCE inst;
 static HWND panel, layer;
@@ -57,6 +58,9 @@ static int language = 0, coat = 0, sizeChoice = 1, chase = 1;
 static bool sound = true, naps = true, dot = false;
 static wchar_t ini[MAX_PATH], exe[MAX_PATH], shortcut[MAX_PATH];
 static PetState cat;
+static PetVisibility presence;
+static bool hideWhileTyping = true, keyboardActive = false;
+static BYTE previousAlpha = 255;
 static const BYTE* atlas = nullptr;
 static DWORD atlasBytes = 0;
 static const Frame* frames;
@@ -200,7 +204,7 @@ static void hideCat() {
     visible = false;
     previousFrame = -1;
 }
-static bool paintCat(double unit, HMONITOR monitor) {
+static bool paintCat(double unit, RECT r, BYTE opacity = 255) {
     double phase = cat.phase();
     if (cat.action == Roll && cat.reverse)
         phase = 1. - phase;
@@ -218,16 +222,14 @@ static bool paintCat(double unit, HMONITOR monitor) {
     if (cat.action == Left || cat.action == Right || cat.action == Both) {
         double s = limit((phase - .12) * 3.2, 0., 1.) * limit((1. - phase) * 3.2, 0., 1.);
         s = s * s * (3. - 2. * s);
-        gx += (cat.px - f.pawX * scale - gx) * s;
-        gy += (cat.py - f.pawY * scale - gy) * s;
+        double dx = cat.px - f.pawX * scale - gx, dy = cat.py - f.pawY * scale - gy;
+        s *= PetState::swatReach(dx, dy, unit, dot);
+        gx += dx * s;
+        gy += dy * s;
     }
-    MONITORINFO mi = {sizeof(mi)};
-    if (!GetMonitorInfoW(monitor, &mi))
-        return false;
-    RECT r = mi.rcMonitor;
     POINT pos = {(LONG)limit(round(gx - cache[idx % 80].ox * scale), r.left, r.right - w),
                  (LONG)limit(round(gy - cache[idx % 80].oy * scale), r.top, r.bottom - h)};
-    if (previousFrame == idx && previousScale == scale && visible) {
+    if (previousFrame == idx && previousScale == scale && previousAlpha == opacity && visible) {
         if (previousX != pos.x || previousY != pos.y)
             SetWindowPos(layer, HWND_TOPMOST, pos.x, pos.y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
     } else {
@@ -247,11 +249,12 @@ static bool paintCat(double unit, HMONITOR monitor) {
         }
         SIZE size = {w, h};
         POINT zero = {};
-        BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        BLENDFUNCTION blend = {AC_SRC_OVER, 0, opacity, AC_SRC_ALPHA};
         if (!UpdateLayeredWindow(layer, nullptr, &pos, &size, surface.dc, &zero, 0, &blend, ULW_ALPHA))
             return false;
         previousFrame = idx;
         previousScale = scale;
+        previousAlpha = opacity;
         if (!visible && !testing) {
             SetWindowPos(layer, HWND_TOPMOST, pos.x, pos.y, w, h, SWP_SHOWWINDOW | SWP_NOACTIVATE);
             visible = true;
@@ -316,6 +319,7 @@ static void load() {
     sound = read(L"Sound", 1, 1);
     naps = read(L"Naps", 1, 1);
     dot = read(L"Dot", 0, 1);
+    hideWhileTyping = read(L"HideWhileTyping", 1, 1);
     appearanceSettings(false, ini, sizeChoice);
     chooseLanguage();
 }
@@ -334,6 +338,7 @@ static void save() {
     write(L"Sound", sound);
     write(L"Naps", naps);
     write(L"Dot", dot);
+    write(L"HideWhileTyping", hideWhileTyping);
     appearanceSettings(true, ini, sizeChoice);
 }
 // Only the optional amber dot changes the session's normal arrow. Its helper
@@ -500,9 +505,17 @@ static void tick() {
     if (paused)
         return;
     POINT p;
-    if (!GetCursorPos(&p)) {
-        hideCat();
+    CURSORINFO ci = {sizeof(ci)};
+    if (!GetCursorPos(&p) || !GetCursorInfo(&ci) || !(ci.flags & CURSOR_SHOWING) ||
+        (ci.flags & CURSOR_SUPPRESSED)) {
+        presence.lostCursor();
+        if (visible)
+            hideCat();
         toy::suspend();
+        presses = 0;
+        wheel = 0;
+        cat.release();
+        schedule(65);
         return;
     }
     double now = seconds(), dt = now - lastTick;
@@ -516,28 +529,25 @@ static void tick() {
     }
 
     double unit = 40.5 * limit(density, .75, 3.) * (style.size / 100.);
-    CURSORINFO ci = {sizeof(ci)};
-    if (!GetCursorInfo(&ci) || !(ci.flags & CURSOR_SHOWING) || (ci.flags & 2)) {
-        if (visible)
-            hideCat();
-        toy::suspend();
-        presses = 0;
-        wheel = 0;
-        cat.release();
-        schedule(65);
-        return;
-    }
     bool text = ci.hCursor == LoadCursorW(nullptr, IDC_IBEAM);
     bool busy =
         ci.hCursor == LoadCursorW(nullptr, IDC_WAIT) || ci.hCursor == LoadCursorW(nullptr, IDC_APPSTARTING);
     unsigned buttons = ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) ? 1 : 0) |
                        ((GetAsyncKeyState(VK_RBUTTON) & 0x8000) ? 2 : 0) |
                        ((GetAsyncKeyState(VK_MBUTTON) & 0x8000) ? 4 : 0);
-    if (!visible || dt > .5)
-        cat.reset(p.x, p.y, unit);
     presses |= buttons & ~lastButtons;
     lastButtons = buttons;
     toy::step(dt, p, (buttons & 1) != 0);
+    if (!presence.show(p.x, p.y, presses || wheel, density, now)) {
+        schedule(yarnEnabled && toy::ball.active() ? 16 : 65);
+        return;
+    }
+    MONITORINFO mi = {sizeof(mi)};
+    if (!GetMonitorInfoW(mon, &mi))
+        return;
+    int edge = dot ? PetState::edgeSide(p.x, mi.rcMonitor.left, mi.rcMonitor.right, unit) : 0;
+    if (!visible || dt > .5)
+        cat.reset(p.x, p.y, unit, dot, edge);
     Action old = cat.action;
     if (presses)
         cat.press(presses, p.x, p.y, text);
@@ -550,29 +560,72 @@ static void tick() {
     if (volumeChanged(now))
         cat.play(Meow);
     double rates[] = {.52, 1, 1.75};
-    cat.step(dt, p.x, p.y, unit, buttons != 0, naps, busy, rates[chase]);
+    cat.step(dt, p.x, p.y, unit, buttons != 0, naps, busy, rates[chase], dot, edge);
     if (cat.action != old)
         playSound(cat.action);
-    if (!paintCat(unit, mon))
+    BYTE opacity = presence.alpha(now);
+    if (!paintCat(unit, mi.rcMonitor, opacity))
         hideCat();
     if (IsWindowVisible(panel) && now - lastPaint > .08) {
         RECT r = {px(320), px(4), px(498), px(124)};
         InvalidateRect(panel, &r, FALSE);
         lastPaint = now;
     }
-    schedule(yarnEnabled && toy::ball.active()        ? 16
-             : cat.action == Nap                      ? 85
-             : cat.action == Sit                      ? 48
-             : (cat.action == Idle && cat.rest > .35) ? 34
-                                                      : 16);
+    schedule(opacity < 255 || (yarnEnabled && toy::ball.active()) ? 16
+             : cat.action == Nap                                  ? 85
+             : cat.action == Sit                                  ? 48
+             : (cat.action == Idle && cat.rest > .35)             ? 34
+                                                                  : 16);
 }
-static void rawMouse(LPARAM lp) {
+// Listen only while this option is enabled. Raw input never suppresses input
+// to the foreground app and is independent of our mouse registration.
+static bool keyboardInput(bool enabled) {
+    if (testing || enabled == keyboardActive)
+        return true;
+    RAWINPUTDEVICE keyboard = {1, 6, static_cast<DWORD>(enabled ? RIDEV_INPUTSINK : RIDEV_REMOVE),
+                               enabled ? panel : nullptr};
+    if (!RegisterRawInputDevices(&keyboard, 1, sizeof(keyboard)))
+        return false;
+    keyboardActive = enabled;
+    return true;
+}
+static bool typingKey(const RAWKEYBOARD& key, bool shortcut) {
+    if (shortcut || (key.Flags & RI_KEY_BREAK) || key.Message != WM_KEYDOWN)
+        return false;
+    // Only text entry and editing. Ignore modifiers, navigation, media and
+    // function keys. Do not translate characters or store any key events.
+    USHORT v = key.VKey;
+    return (v >= 'A' && v <= 'Z') || (v >= '0' && v <= '9') || (v >= VK_NUMPAD0 && v <= VK_DIVIDE) ||
+           (v >= VK_OEM_1 && v <= VK_OEM_3) || (v >= VK_OEM_4 && v <= VK_OEM_8) || v == VK_OEM_102 ||
+           v == VK_BACK || v == VK_DELETE || v == VK_SPACE || v == VK_TAB || v == VK_RETURN ||
+           v == VK_PROCESSKEY || v == VK_PACKET;
+}
+static void rawInput(LPARAM lp) {
+    if (paused)
+        return;
     RAWINPUT raw = {};
     UINT n = sizeof(raw);
-    if (GetRawInputData((HRAWINPUT)lp, RID_INPUT, &raw, &n, sizeof(RAWINPUTHEADER)) == (UINT)-1 ||
-        raw.header.dwType != RIM_TYPEMOUSE)
+    if (GetRawInputData((HRAWINPUT)lp, RID_INPUT, &raw, &n, sizeof(RAWINPUTHEADER)) == (UINT)-1)
         return;
-    if (paused)
+    if (raw.header.dwType == RIM_TYPEKEYBOARD && keyboardActive && hideWhileTyping) {
+        bool shortcut = (GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_MENU) |
+                         GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) &
+                        0x8000;
+        if (!typingKey(raw.data.keyboard, shortcut))
+            return;
+        POINT p;
+        if (GetCursorPos(&p))
+            presence.typed(p.x, p.y);
+        else
+            presence.lostCursor();
+        presses = 0;
+        wheel = 0;
+        cat.release();
+        if (visible)
+            hideCat();
+        return;
+    }
+    if (raw.header.dwType != RIM_TYPEMOUSE)
         return;
     USHORT f = raw.data.mouse.usButtonFlags;
     if (f & RI_MOUSE_LEFT_BUTTON_DOWN)
@@ -645,6 +698,8 @@ static void translate() {
     checked(Startup, starts());
     label(Dot, tr(L"用光标点替换箭头", L"Replace arrow with dot"));
     checked(Dot, dot);
+    label(HideWhileTyping, tr(L"输入时隐藏小猫", L"Hide while typing"));
+    checked(HideWhileTyping, hideWhileTyping);
     label(Pause, paused ? tr(L"恢复跟随", L"Resume") : tr(L"暂停跟随", L"Pause"));
     label(Quit, tr(L"退出", L"Quit"));
     label(Hide, tr(L"收起到托盘", L"Hide to tray"));
@@ -656,7 +711,7 @@ static void translate() {
     label(AppearanceButton, tr(L"编辑外观…", L"Appearance…"));
     label(YarnButton, tr(L"桌面毛线球", L"Ball of yarn"));
     checked(YarnButton, yarnEnabled);
-    label(RecallYarn, tr(L"找回毛线球", L"Bring yarn back"));
+    label(RecallYarn, tr(L"找回", L"Recall"));
     EnableWindow(control(RecallYarn), yarnEnabled && !paused);
     editor::update();
     trayUpdate(false);
@@ -696,8 +751,9 @@ static void layout() {
     for (int i = 0; i < 5; ++i)
         child(TestSwat + i, L"BUTTON", BS_PUSHBUTTON, 26 + i * 93, 408, 85, 34);
     child(AppearanceButton, L"BUTTON", BS_PUSHBUTTON, 210, 23, 118, 32);
-    child(YarnButton, L"BUTTON", BS_AUTOCHECKBOX, 26, 342, 218, 26);
-    child(RecallYarn, L"BUTTON", BS_PUSHBUTTON, 264, 340, 155, 28);
+    child(YarnButton, L"BUTTON", BS_AUTOCHECKBOX, 26, 342, 132, 26);
+    child(RecallYarn, L"BUTTON", BS_PUSHBUTTON, 164, 340, 80, 28);
+    child(HideWhileTyping, L"BUTTON", BS_AUTOCHECKBOX, 264, 342, 218, 26);
     child(Quit, L"BUTTON", BS_PUSHBUTTON, 26, 506, 80, 37);
     child(Pause, L"BUTTON", BS_PUSHBUTTON, 227, 506, 105, 37);
     child(Hide, L"BUTTON", BS_DEFPUSHBUTTON, 343, 506, 139, 37);
@@ -838,9 +894,19 @@ static void command(int id, int notification) {
                 failure(tr(L"无法切换箭头，请检查 Windows 光标设置。",
                            L"Could not change the pointer. Check the Windows cursor settings."));
             break;
+        case HideWhileTyping:
+            if (paused || keyboardInput(!hideWhileTyping)) {
+                hideWhileTyping = !hideWhileTyping;
+                if (!hideWhileTyping && presence.typing)
+                    presence.reveal(seconds());
+            } else
+                failure(tr(L"无法更改输入时隐藏设置。", L"Could not change the typing setting."));
+            break;
         case Pause:
             paused = !paused;
             if (paused) {
+                keyboardInput(false);
+                presence = {};
                 schedule(0);
                 hideCat();
                 toy::suspend();
@@ -849,6 +915,8 @@ static void command(int id, int notification) {
             } else {
                 if (dot && !setDot(true))
                     dot = false;
+                if (hideWhileTyping && !keyboardInput(true))
+                    hideWhileTyping = false;
                 presses = 0;
                 lastButtons = 0;
                 wheel = 0;
@@ -878,6 +946,7 @@ static void trayMenu() {
     item(Sounds, tr(L"音效", L"Sounds"), sound);
     item(Naps, tr(L"打盹", L"Naps"), naps);
     item(Dot, tr(L"自定义光标点", L"Custom dot"), dot);
+    item(HideWhileTyping, tr(L"输入时隐藏小猫", L"Hide while typing"), hideWhileTyping);
     item(Startup, tr(L"登录时启动", L"Start at sign-in"), starts());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     item(Quit, tr(L"退出 Purrsor", L"Quit Purrsor"));
@@ -908,7 +977,7 @@ static LRESULT CALLBACK handler(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             tick();
         return 0;
     case WM_INPUT:
-        rawMouse(lp);
+        rawInput(lp);
         break;
     case WM_DPICHANGED:
         if (panel && bodyFont) {
@@ -961,6 +1030,7 @@ static LRESULT CALLBACK handler(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             setDot(false);
         break;
     case WM_DESTROY:
+        keyboardInput(false);
         schedule(0);
         setDot(false);
         if (!testing) {
@@ -1011,6 +1081,8 @@ static bool makeWindows() {
         hotkey = RegisterHotKey(panel, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'P') != FALSE;
         RAWINPUTDEVICE mouse = {1, 2, RIDEV_INPUTSINK, panel};
         RegisterRawInputDevices(&mouse, 1, sizeof(mouse));
+        if (hideWhileTyping && !keyboardInput(true))
+            hideWhileTyping = false;
     }
     layout();
     return control(Language) && control(Hide);
@@ -1033,13 +1105,16 @@ static int selfTest() {
     for (int i = 0; i < 2 * PER_COAT; i++)
         if (!picture(i))
             return 15;
+    MONITORINFO mi = {sizeof(mi)};
+    if (!GetMonitorInfoW(MonitorFromPoint(POINT{480, 300}, MONITOR_DEFAULTTOPRIMARY), &mi))
+        return 16;
     cat.reset(480, 300, 40.5);
     for (int j = 0; j < 2; j++)
         for (int i = 0; i < ActionCount; ++i) {
             coat = j;
             cat.action = (Action)i;
             cat.time = motions[i].duration * .45;
-            if (!paintCat(40.5, MonitorFromPoint(POINT{480, 300}, MONITOR_DEFAULTTOPRIMARY)))
+            if (!paintCat(40.5, mi.rcMonitor))
                 return 16;
             bool ink = false;
             for (int k = 0; k < surface.width * surface.height; k++)
@@ -1059,7 +1134,7 @@ static int selfTest() {
         for (int a = 0; a < ActionCount; ++a) {
             cat.action = (Action)a;
             cat.time = motions[a].duration * .55;
-            if (!paintCat(40.5, MonitorFromPoint(POINT{480, 300}, MONITOR_DEFAULTTOPRIMARY)))
+            if (!paintCat(40.5, mi.rcMonitor))
                 return 18;
         }
     }
