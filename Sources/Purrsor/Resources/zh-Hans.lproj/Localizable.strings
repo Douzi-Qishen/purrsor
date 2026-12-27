@@ -74,12 +74,12 @@
 "Follow System" = "跟随系统";
 "About" = "关于";
 "Check for updates" = "检查更新";
-"Marks the exact spot you click. “When away” shows it only while the cat isn’t next to it." = "光标点标出点击位置。选择“远离时显示”，仅在猫咪离开光标点时显示。";
+"The dot marks where you click. While it’s visible, the cat follows more slowly and leaves more room." = "光标点标出点击位置。显示光标点时，猫咪会跟得慢一些，离得远一些。";
 "When away" = "远离时显示";
 "Dot on top" = "光标点置顶";
 "You always see the spot you click. Without this, the paw lands on the dot and covers it." = "让光标点显示在猫爪上方，方便看清点击位置。";
 "Hide while typing" = "键入时隐藏";
-"Makes room for your text. Move the mouse to bring both back." = "打字时隐藏猫咪和光标点，移动鼠标即可恢复。";
+"The first key hides the cat. Move the mouse to see it fade back in." = "一打字就隐藏猫咪和光标点。移动鼠标后，光标点立即出现，猫咪逐渐淡入。";
 "Sits down after three quiet seconds, then falls asleep." = "鼠标静止 3 秒后，猫咪会坐下，随后入睡。";
 "A meow when the volume changes, a purr when you shake the mouse gently." = "调节音量时猫咪会喵一声，轻晃鼠标时会打呼噜。";
 "Voice" = "猫叫声";
@@ -131,7 +131,7 @@
 "Body" = "身体";
 "How it moves" = "动作设置";
 "Chase" = "跟随距离";
-"How far a fast pointer gets away from it" = "快速移动鼠标时，猫咪与指针之间的距离";
+"With the dot visible, a longer distance also slows the chase." = "显示光标点时，跟随距离越远，猫咪追得越慢。";
 "close" = "近";
 "far" = "远";
 "Stretch" = "拉伸";

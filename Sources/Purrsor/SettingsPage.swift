@@ -43,7 +43,7 @@ struct SettingsPage: View {
     private var cards: some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(spacing: 0) {
-                item("Dot", "Marks the exact spot you click. “When away” shows it only while the cat isn’t next to it.") {
+                item("Dot", "The dot marks where you click. While it’s visible, the cat follows more slowly and leaves more room.") {
                     Picker(tr("Dot"), selection: $preferences.dot) {
                         Text(tr("Always")).tag(Preferences.Dot.always)
                         Text(tr("When away")).tag(Preferences.Dot.automatic)
@@ -54,7 +54,7 @@ struct SettingsPage: View {
                 line
                 toggle("Dot on top", "You always see the spot you click. Without this, the paw lands on the dot and covers it.", $preferences.dotOnTop)
                 line
-                toggle("Hide while typing", "Makes room for your text. Move the mouse to bring both back.", $preferences.hidesWhileTyping)
+                toggle("Hide while typing", "The first key hides the cat. Move the mouse to see it fade back in.", $preferences.hidesWhileTyping)
                 line
                 toggle("Naps", "Sits down after three quiet seconds, then falls asleep.", $preferences.naps)
                 line

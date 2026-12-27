@@ -118,6 +118,7 @@ import QuartzCore
         isMenuOpen = false
         waits = []
         presence = Presence(at: Vec2(Float(at.x), Float(at.y)), time: CACurrentMediaTime())
+        presence.hidesWhileTyping = preferences.hidesWhileTyping
         overlays.forEach { $0.open() }
         yarn?.isShown = true
         startLink()
@@ -184,6 +185,7 @@ import QuartzCore
         cat.size = Float(preferences.size)
         cat.naps = preferences.naps
         cat.feel = preferences.feel
+        cat.dotMode = preferences.dot
         laser.color = preferences.dotColor
         laser.edgeColor = preferences.edgeColor
         laser.edgeStyle = preferences.edgeStyle
@@ -312,10 +314,10 @@ import QuartzCore
         for cue in cat.takeCues() { sounds.play(cue) }
         updateEffect(dt)
 
-        // Both go together. When the mouse moves again the mark is back at once, so that it is clear where it is, and the cat follows.
+        // Hide on the first key. On return the mark is usable throughout the fade.
         let isHidden = presence.isHidden(at: now)
-        catOpacity += ((isHidden ? 0 : 1) - catOpacity) * (1 - exp(-dt * 18))
-        laserOpacity += ((isHidden ? 0 : 1) - laserOpacity) * (1 - exp(-dt * (isHidden ? 18 : 70)))
+        catOpacity = presence.catOpacity(at: now, reduceMotion: cat.calm)
+        laserOpacity = isHidden ? 0 : 1
 
         #if DEBUG
         Rehearsal.report(cat, at: p, isHidden: isHidden, opacity: catOpacity)
@@ -338,7 +340,7 @@ import QuartzCore
         #endif
 
         publishActivity(isHidden: isHidden)
-        let isResting = cat.isResting && !(yarn?.isMoving ?? false) && effectIsCalm && !laserChanges && (catOpacity > 0.99 || catOpacity < 0.01)
+        let isResting = cat.isResting && !(yarn?.isMoving ?? false) && effectIsCalm && !laserChanges && (isHidden || catOpacity == 1)
         asleepSince = cat.isAsleep && isResting ? asleepSince ?? now : nil
         let wanted: Pace = !isResting ? .lively : now - (asleepSince ?? now) > 15 ? .deepAsleep : .resting
         if wanted != pace { set(wanted) }
@@ -398,12 +400,14 @@ import QuartzCore
     }
 
     private func draw(at p: CGPoint) {
-        let dot: Float = switch preferences.dot { case .automatic: cat.dot; case .always: 1; case .never: 0 }
+        let dot = cat.markOpacity
         // Whoever has turned the dot off still has to see what it turns into over text or at the edge of a window.
         let seen = max(dot, laser[.beam], laser[.picture], preferences.dot == .never ? 0 : laser[.target])
         let largest = max(CGFloat(cat.scale), CGFloat(Cat.standardScale) * preferences.size) * 1.02
+        // The cat may be the only pointer. Keep it legible from the very first frame in that case.
+        let opacity = catOpacity + (1 - catOpacity) * 0.5 * (1 - seen) * laserOpacity
         let scene = Overlay.Scene(cat: cat.frame, box: cat.longBox, part: cat.isLong ? cat.longBox : cat.box, ground: CGPoint(x: CGFloat(cat.position.x), y: CGFloat(cat.position.y)), scale: CGFloat(cat.scale), largest: largest,
-                                  effect: effect, opacity: catOpacity, pointer: p, laser: laser, isLaserOnTop: preferences.dotOnTop, laserSize: pointer.size, laserOpacity: laserOpacity * seen, picture: picture)
+                                  effect: effect, opacity: opacity, pointer: p, laser: laser, isLaserOnTop: preferences.dotOnTop, laserSize: pointer.size, laserOpacity: laserOpacity * seen, picture: picture)
         overlays.forEach { $0.show(scene) }
     }
 

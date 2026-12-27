@@ -297,7 +297,7 @@ import Testing
     @Test func makesRoomForTyping() {
         var p = Presence(at: .zero, time: 0)
         p.pressedKey(at: 10, isShortcut: false)
-        #expect(!p.isHidden(at: 10), "one key is not typing")
+        #expect(p.isHidden(at: 10), "the very first key clears the text")
         p.pressedKey(at: 10.2, isShortcut: false)
         #expect(p.isHidden(at: 10.2))
         #expect(p.isHidden(at: 500), "until the mouse moves")
@@ -318,13 +318,36 @@ import Testing
         }
     }
 
-    @Test func shortcutsAndSlowKeysAreNotTyping() {
+    @Test func shortcutsDoNotCountAsTyping() {
         var p = Presence(at: .zero, time: 0)
         for i in 0..<6 { p.pressedKey(at: 1 + Double(i) * 0.2, isShortcut: true) }
+        #expect(!p.isHidden(at: 3))
         p.pressedKey(at: 5, isShortcut: false)
         p.pressedKey(at: 8, isShortcut: false)
         p.pressedKey(at: 8.1, isShortcut: true)
-        #expect(!p.isHidden(at: 9))
+        #expect(p.isHidden(at: 9))
+    }
+
+    @Test func thePointerReturnsBeforeTheCat() {
+        var p = Presence(at: .zero, time: 0)
+        _ = p.catOpacity(at: 0)
+        #expect(p.catOpacity(at: 1) == 1)
+        p.pressedKey(at: 2, isShortcut: false)
+        #expect(p.catOpacity(at: 2) == 0)
+        #expect(p.catOpacity(at: 4) == 0)
+        p.moved(to: Vec2(8, 0), at: 5)
+        #expect(!p.isHidden(at: 5))
+        #expect(p.catOpacity(at: 5) == 0)
+        #expect(abs(p.catOpacity(at: 5.11) - 0.5) < 0.01)
+        p.pressedKey(at: 5.12, isShortcut: false)
+        #expect(p.catOpacity(at: 5.12) == 0)
+        p.usedMouse(for: .scroll, at: 6)
+        #expect(p.catOpacity(at: 6) == 0)
+        #expect(p.catOpacity(at: 6.23) == 1)
+        p.isBlank = true
+        #expect(p.catOpacity(at: 7) == 0)
+        p.isBlank = false
+        #expect(p.catOpacity(at: 8, reduceMotion: true) == 1)
     }
 
     @Test func clickingAndScrollingBringItBack() {

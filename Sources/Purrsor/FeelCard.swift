@@ -18,7 +18,7 @@ struct FeelCard: View {
             }
             let layout = isWide ? AnyLayout(HStackLayout(spacing: 28)) : AnyLayout(VStackLayout(spacing: 8))
             layout {
-                slider(tr("Chase"), tr("How far a fast pointer gets away from it"), tr("close"), tr("far"), \.chase, Feel.chases) { "\(Int(($0 * 100).rounded()))%" }
+                slider(tr("Chase"), tr("With the dot visible, a longer distance also slows the chase."), tr("close"), tr("far"), \.chase, Feel.chases) { "\(Int(($0 * 100).rounded()))%" }
                 slider(tr("Stretch"), tr("How long it gets when it drags something"), tr("short"), tr("long"), \.stretch, Feel.stretches) { "\(Int(($0 * 100).rounded()))%" }
                 slider(tr("Turn"), tr("How soon it shows its face after you stop"), tr("soon"), tr("late"), \.turn, Feel.turns) { tr("%.1f s", Double($0)) }
             }

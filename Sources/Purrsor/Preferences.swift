@@ -6,7 +6,7 @@ import simd
 /// What the person has chosen. Changes are saved at once.
 @MainActor final class Preferences: ObservableObject {
     /// When the dot marks the pointer. `automatic` shows it only while the cat isn't beside the pointer.
-    enum Dot: String { case always, automatic, never }
+    typealias Dot = Cat.Dot
 
     static let sizes: ClosedRange<Double> = 0.5...2
 

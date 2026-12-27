@@ -9,6 +9,7 @@ import simd
 /// Positions are in points with y pointing down.
 public struct Cat {
     public enum Paw: Sendable { case left, right, both }
+    public enum Dot: String, Sendable { case always, automatic, never }
 
     public enum Event {
         /// A mouse button went down.
@@ -50,6 +51,8 @@ public struct Cat {
     public var pointerWidth = Float(Laser().width(picture: 0))
     /// Whether its paws stay at the edge of the mark, which is on top of them, or land in the middle and cover it.
     public var keepsMarkInView = true
+    /// Without a separate mark the cat itself must track the hand closely.
+    public var dotMode: Dot = .never
     /// The screen the pointer is on, as its top left and bottom right corner. The cat stays inside.
     public var yard: (min: Vec2, max: Vec2)?
     public var naps = true
@@ -79,6 +82,9 @@ public struct Cat {
     public private(set) var isHolding = false
     /// From 0 to 1: how far the cat is from its place beside the pointer, for people who want to see the dot only then.
     public private(set) var dot: Float = 0
+    public var markOpacity: Float {
+        switch dotMode { case .always: 1; case .automatic: dot; case .never: 0 }
+    }
     /// True while the cat stays where it is and lets the pointer go.
     public var isBusy: Bool { action == .spin || action == .purr }
     public var isAsleep: Bool { base == .sleep && action == nil }
@@ -147,7 +153,12 @@ public struct Cat {
         }, yard: yard)
     }
 
-    private var wantedRoom: Float { pointerWidth + Cat.gap * size.squareRoot() }
+    private var wantedRoom: Float {
+        // In automatic mode close the gap before the mark disappears.
+        let giveSpace = dotMode == .always || (dotMode == .automatic && dot >= 0.5 && !goesHome)
+        let gap = giveSpace ? 24 + 9 * feel.chase : Cat.gap
+        return pointerWidth + gap * size.squareRoot()
+    }
 
     // MARK: Events
 
@@ -347,15 +358,21 @@ public struct Cat {
         }
         eagerness = min(1, eagerness + dt / 0.6)
         shuffle(dt)
-        if !calm, action != .roll, chase.isTempted(situation) { chase.leap(from: (body.position - pointer + moved) / scale, speed: simd_length(body.velocity), situation) }
+        let trails = markOpacity >= 0.5
+        if !trails, !calm, action != .roll, chase.isTempted(situation) { chase.leap(from: (body.position - pointer + moved) / scale, speed: simd_length(body.velocity), situation) }
         let wasInTheAir = chase.lunge.map { $0.progress < 1 } ?? false
-        let omega = lerp(10, 45, ease(eagerness)), before = chase.spot * scale
+        let omega = trails ? lerp(12, 7, feel.chase / 2) : lerp(10, 45, ease(eagerness))
+        let before = chase.spot * scale
         chase.step(dt, moved / scale, berth, situation)
-        // At a steady speed the spring trails by 2 / omega seconds, so the cat is sent ahead by as much. A mouse reports unevenly, so this must not follow its speed too closely.
-        var goes = moved + chase.spot * scale - before
-        let limit = simd_length(moved)
-        if simd_length(goes) > limit { goes *= limit / simd_length(goes) }
-        lead += (2 / omega / dt * goes - lead) * (1 - exp(-dt * 20))
+        // Let the spring trail a visible mark. Only compensate for its lag when the cat is the pointer.
+        if trails {
+            lead = .zero
+        } else {
+            var goes = moved + chase.spot * scale - before
+            let limit = simd_length(moved)
+            if simd_length(goes) > limit { goes *= limit / simd_length(goes) }
+            lead += (2 / omega / dt * goes - lead) * (1 - exp(-dt * 20))
+        }
         if chase.lunge == nil {
             body.step(to: pointer + chase.spot * scale + lead, omega: omega, dt: dt)
         } else {
@@ -401,7 +418,9 @@ public struct Cat {
                 stretch = actionTime * a.duration < 0.02 ? wanted : stretch + (wanted - stretch) * (1 - exp(-dt * 25))
                 let paw = lerp(from, to, stretch) + view * pet.detour(stretch)
                 goal = aim - Vec2(paw.x, -paw.y)
-                let far = simd_length(goal), most = eagerness < 1 ? 2.8 : max(2.8, Cat.leaps / scale)
+                // A click during a slow chase should wave the paw, not teleport the cat to the mark.
+                let far = simd_length(goal)
+                let most: Float = markOpacity >= 0.5 ? 0.35 : eagerness < 1 ? 2.8 : max(2.8, Cat.leaps / scale)
                 if far > most { goal *= most / far }
             }
         } else {

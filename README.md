@@ -62,7 +62,7 @@ There is also a ball of yarn for your desktop that you can drag around, throw an
 
 ## Where am I pointing?
 
-**The dot is your pointer.** A click lands exactly in its middle. The dot itself is always there, and the black shape around it says what the click will do. The cat is only company. It runs behind the dot and waits beside it, and when you click, its paw comes down on the edge, so that you always see the spot you hit.
+**The dot is your pointer.** A click lands exactly in its middle. While the dot is visible, the cat follows more slowly and waits farther away. Choose **When away** to show the dot only while the cat catches up, or **Never** to keep the cat close. The black shape around the dot tells you what a click will do.
 
 <table>
   <tr>
@@ -76,7 +76,7 @@ There is also a ball of yarn for your desktop that you can drag around, throw an
 Whatever you read, scroll or cross on the way, only the dot changes. There are two exceptions:
 
 - **A menu is open.** The cat shrinks to half its size, so that you can read the menu.
-- **You type, a film fills the screen, or an app wants no pointer.** The cat and the dot both disappear. Move the mouse and they are back.
+- **You type, a film fills the screen, or an app wants no pointer.** With **Hide while typing** on, the first keystroke hides the cat and dot. Command and Control shortcuts are ignored. Move, click or scroll to bring the pointer back immediately as the cat fades in.
 
 ## Make it yours
 
