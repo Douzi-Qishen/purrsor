@@ -6,7 +6,7 @@ userdir="$WINEPREFIX/drive_c/users/$USER/AppData"
 app="$userdir/Local/Programs/Purrsor"
 link="$userdir/Roaming/Microsoft/Windows/Start Menu/Programs/Purrsor.lnk"
 echo "Installing into isolated test prefix"
-wine dist/Purrsor-1.3.1.3-Windows-x64-Setup.exe /S > tmp/installer.log 2>&1
+wine dist/Purrsor-1.3.1.4-Windows-x64-Setup.exe /S > tmp/installer.log 2>&1
 [[ -s "$app/Purrsor.exe" && -s "$app/Uninstall.exe" && -s "$link" ]]
 cmp "$app/Purrsor.exe" build/Purrsor.exe
 echo "PASS installed binary and Start menu shortcut"

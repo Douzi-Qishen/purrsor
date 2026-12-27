@@ -1144,6 +1144,25 @@ static int selfTest() {
     DestroyWindow(panel);
     return 0;
 }
+enum class LaunchMode { Normal, Startup, SelfTest };
+
+// Parse the full command line so Windows handles quoting and whitespace around a single switch.
+static LaunchMode launchMode(const wchar_t* commandLine) {
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(commandLine, &argc);
+    if (!argv)
+        return LaunchMode::Normal;
+    LaunchMode mode = LaunchMode::Normal;
+    if (argc == 2) {
+        if (!wcscmp(argv[1], L"--startup"))
+            mode = LaunchMode::Startup;
+        else if (!wcscmp(argv[1], L"--self-test"))
+            mode = LaunchMode::SelfTest;
+    }
+    LocalFree(argv);
+    return mode;
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR cmd, int) {
     inst = instance;
     unsigned long long parent = 0, stop = 0, ready = 0;
@@ -1152,7 +1171,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR cmd, int) {
                 &mode) == 6)
         return guardMain((HANDLE)(uintptr_t)parent, (HANDLE)(uintptr_t)stop, (HANDLE)(uintptr_t)ready, core,
                          edge, mode);
-    testing = !wcscmp(cmd, L"--self-test");
+    const auto launch = launchMode(GetCommandLineW());
+    testing = launch == LaunchMode::SelfTest;
     if (!paths())
         return 3;
 
@@ -1163,7 +1183,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR cmd, int) {
             return 5;
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
             HWND old = FindWindowW(CLASS_NAME, nullptr);
-            if (old && wcscmp(cmd, L"--startup")) {
+            if (old && launch != LaunchMode::Startup) {
                 ShowWindow(old, SW_RESTORE);
                 SetForegroundWindow(old);
             }
@@ -1190,7 +1210,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR cmd, int) {
             save();
             translate();
         }
-        if (wcscmp(cmd, L"--startup"))
+        if (launch != LaunchMode::Startup)
             bringForward();
         schedule(16);
         MSG msg = {};

@@ -2,17 +2,18 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 Name "Purrsor for Windows"
-OutFile "..\dist\Purrsor-1.3.1.3-Windows-x64-Setup.exe"
+OutFile "..\dist\Purrsor-1.3.1.4-Windows-x64-Setup.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\Purrsor"
 SetCompressor /SOLID lzma
 SetCompressorDictSize 16
-BrandingText "Purrsor 1.3.1.3  ·  Windows x64"
-VIProductVersion "1.3.1.3"
+BrandingText "Purrsor 1.3.1.4  ·  Windows x64"
+VIProductVersion "1.3.1.4"
 VIAddVersionKey "ProductName" "Purrsor for Windows"
 VIAddVersionKey "FileDescription" "Purrsor for Windows Setup"
 VIAddVersionKey "LegalCopyright" "CatKit © 2026 Leolty · Windows port © 2026 Douzi-Qishen · MIT"
-VIAddVersionKey "FileVersion" "1.3.1.3"
+VIAddVersionKey "FileVersion" "1.3.1.4"
+VIAddVersionKey "ProductVersion" "1.3.1.4"
 !define MUI_ICON "..\assets\purrsor.ico"
 !define MUI_UNICON "..\assets\purrsor.ico"
 !define MUI_ABORTWARNING
@@ -62,7 +63,7 @@ Section
     WriteUninstaller "$INSTDIR\Uninstall.exe"
     CreateShortCut "$SMPROGRAMS\Purrsor.lnk" "$INSTDIR\Purrsor.exe"
     WriteRegStr HKCU "${UNKEY}" "DisplayName" "Purrsor for Windows"
-    WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "1.3.1.3"
+    WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "1.3.1.4"
     WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\Purrsor.exe"
     WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
