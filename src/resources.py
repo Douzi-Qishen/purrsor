@@ -10,7 +10,7 @@ def block(key,data=b'',children=b'',text=False):
     return pack('<H',len(b))+b[2:]
 def version():
     fixed=pack('<13I',0xFEEF04BD,65536,65539,65538,65539,65538,63,0,0x40004,1,0,0,0)
-    meta=dict(ProductName='Purrsor for Windows',FileDescription='Purrsor · Windows community port',FileVersion='1.3.1.2',ProductVersion='1.3.1.2',OriginalFilename='Purrsor.exe',LegalCopyright='CatKit © 2026 Leolty. MIT license.')
+    meta=dict(ProductName='Purrsor for Windows',FileDescription='Purrsor · Windows community port',FileVersion='1.3.1.2',ProductVersion='1.3.1.2',OriginalFilename='Purrsor.exe',LegalCopyright='CatKit © 2026 Leolty · Windows port © 2026 Douzi-Qishen · MIT')
     strings=b''.join(block(k,wide(v),text=True) for k,v in meta.items())
     return block('VS_VERSION_INFO',fixed,block('StringFileInfo',children=block('040904B0',children=strings,text=True),text=True)+block('VarFileInfo',children=block('Translation',pack('<HH',1033,1200)),text=True))
 with Path('build/pet.res').open('wb') as f:
