@@ -1,4 +1,4 @@
-Purrsor for Windows · 1.3.1.3 · Windows 10 (1607+) / 11 x64
+Purrsor for Windows · 1.3.1.4 · Windows 10 (1607+) / 11 x64
 基于 Leolty/Purrsor 的独立社区移植版
 
 安装版在当前用户的“开始”菜单添加 Purrsor。便携版请先解压，再运行 Purrsor.exe。

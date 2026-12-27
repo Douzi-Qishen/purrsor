@@ -2,6 +2,18 @@
 #include "../src/purrsor.cpp"
 #undef wWinMain
 #include <assert.h>
+static void checkLaunchModes() {
+    for (auto line : {L"app.exe --startup", L"app.exe --startup ", L"app.exe \t--startup\t  ",
+                      L"\"C:\\Program Files\\Purrsor.exe\" \"--startup\"  "})
+        assert(launchMode(line) == LaunchMode::Startup);
+    for (auto line : {L"app.exe --self-test", L"app.exe --self-test ", L"app.exe  --self-test\t",
+                      L"\"C:\\Program Files\\Purrsor.exe\" \"--self-test\" \t"})
+        assert(launchMode(line) == LaunchMode::SelfTest);
+    for (auto line : {L"app.exe", L"app.exe   ", L"app.exe --startup-extra", L"app.exe --self-testx",
+                      L"app.exe --startup extra", L"app.exe --self-test --startup", L"app.exe \"--startup \""})
+        assert(launchMode(line) == LaunchMode::Normal);
+}
+
 static bool snapshot(const wchar_t* name, bool appearance = false) {
     auto host = appearance ? editor::window : panel;
     Surface s;
@@ -48,6 +60,7 @@ static bool snapshot(const wchar_t* name, bool appearance = false) {
     return true;
 }
 int WINAPI wWinMain(HINSTANCE app, HINSTANCE, LPWSTR, int) {
+    checkLaunchModes();
     inst = app;
     testing = true;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
